@@ -1,11 +1,30 @@
 "use strict";
 
 const request = require("supertest");
-const jwt = require("jsonwebtoken");
+jest.mock("../features/auth/providers/tokenBlacklist", () => ({
+  isRevoked: jest.fn().mockResolvedValue(false),
+}));
+jest.mock("../features/auth/repositories/session.repository", () => ({
+  findActiveById: jest.fn().mockResolvedValue({
+    id: "session-1",
+    userId: "user-1",
+  }),
+}));
+
 const app = require("../app/app");
-const { env } = require("../config/env");
+const tokenBlacklist = require("../features/auth/providers/tokenBlacklist");
+const sessionRepo = require("../features/auth/repositories/session.repository");
+const { signAccessToken } = require("../features/auth/providers/jwt.provider");
 
 describe("API application", () => {
+  beforeEach(() => {
+    tokenBlacklist.isRevoked.mockResolvedValue(false);
+    sessionRepo.findActiveById.mockResolvedValue({
+      id: "session-1",
+      userId: "user-1",
+    });
+  });
+
   test("GET /health returns the service status and request ID", async () => {
     const response = await request(app).get("/health").expect(200);
 
@@ -45,27 +64,53 @@ describe("API application", () => {
       .set("X-Tenant-Id", "spoofed-tenant")
       .expect(401);
 
-    expect(response.body.error.code).toBe("UNAUTHORIZED");
+    expect(response.body.error.code).toBe("TOKEN_INVALID");
   });
 
-  test("versioned API rejects authenticated tokens without a tenant claim", async () => {
-    const token = jwt.sign({}, env.jwt.secret, { subject: "user-1" });
+  test("versioned API accepts personal accounts without an organization", async () => {
+    const { token } = signAccessToken({
+      userId: "user-1",
+      email: "user@example.com",
+      sessionId: "session-1",
+    });
+
     const response = await request(app)
       .get("/api/v1/projects")
       .set("Authorization", `Bearer ${token}`)
-      .expect(403);
+      .expect(404);
 
-    expect(response.body.error.code).toBe("TENANT_CONTEXT_REQUIRED");
+    expect(response.body.error.code).toBe("ROUTE_NOT_FOUND");
   });
 
-  test("versioned API accepts a signed tenant context before route lookup", async () => {
-    const token = jwt.sign({ tenantId: "tenant-1" }, env.jwt.secret, {
-      subject: "user-1",
+  test("versioned API rejects revoked access tokens", async () => {
+    tokenBlacklist.isRevoked.mockResolvedValue(true);
+    const { token } = signAccessToken({
+      userId: "user-1",
+      email: "user@example.com",
+      sessionId: "session-1",
     });
 
-    await request(app)
+    const response = await request(app)
       .get("/api/v1/projects")
       .set("Authorization", `Bearer ${token}`)
-      .expect(404);
+      .expect(401);
+
+    expect(response.body.error.code).toBe("TOKEN_INVALID");
+  });
+
+  test("versioned API rejects tokens for inactive sessions", async () => {
+    sessionRepo.findActiveById.mockResolvedValue(null);
+    const { token } = signAccessToken({
+      userId: "user-1",
+      email: "user@example.com",
+      sessionId: "session-1",
+    });
+
+    const response = await request(app)
+      .get("/api/v1/projects")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(401);
+
+    expect(response.body.error.code).toBe("TOKEN_INVALID");
   });
 });

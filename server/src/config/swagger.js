@@ -10,7 +10,7 @@ const options = {
   definition: {
     openapi: "3.0.3",
     info: {
-      title: "PROTECK API",
+      title: "PROTECK_API",
       version: "1.0.0",
       description:
         "API de dimensionnement et de vérification de conformité des installations électriques (NF C 15-100 / CEI 60364). " +

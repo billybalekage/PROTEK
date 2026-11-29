@@ -1,39 +1,38 @@
 "use strict";
 
-const jwt = require("jsonwebtoken");
-const { env } = require("../config/env");
-const { OperationalError } = require("../shared/errors/errors");
+const { verifyAccessToken } = require("../features/auth/providers/jwt.provider");
+const tokenBlacklist = require("../features/auth/providers/tokenBlacklist");
+const sessionRepo = require("../features/auth/repositories/session.repository");
+const { TokenInvalidError } = require("../shared/errors/auth.error");
 
-module.exports = function authenticate(req, res, next) {
-  const authorization = req.get("authorization");
-  const match = authorization && authorization.match(/^Bearer\s+(\S+)$/i);
-
-  if (!match) {
-    return next(new OperationalError("UNAUTHORIZED"));
-  }
-
-  let payload;
+/**
+ * Vérifie : signature/iss/aud/exp, jeton non révoqué (jti), session toujours active.
+ * Alimente req.user pour les routes protégées.
+ */
+async function authenticate(req, res, next) {
   try {
-    payload = jwt.verify(match[1], env.jwt.secret, {
-      algorithms: ["HS256"],
-    });
-  } catch {
-    return next(new OperationalError("UNAUTHORIZED"));
-  }
+    const match = (req.get("authorization") || "").match(/^Bearer\s+(\S+)$/i);
+    if (!match) throw new TokenInvalidError("Authentification requise.");
 
-  if (
-    typeof payload !== "object" ||
-    payload === null ||
-    typeof payload.sub !== "string" ||
-    payload.sub.trim().length === 0
-  ) {
-    return next(new OperationalError("UNAUTHORIZED"));
-  }
+    const claims = verifyAccessToken(match[1]);
 
-  req.user = {
-    id: payload.sub,
-    tenantId: payload.tenantId,
-    role: payload.role,
-  };
-  return next();
-};
+    if (await tokenBlacklist.isRevoked(claims.jti)) throw new TokenInvalidError();
+
+    const session = await sessionRepo.findActiveById(claims.sessionId);
+    if (!session || session.userId !== claims.userId) throw new TokenInvalidError();
+
+    req.user = {
+      id: claims.userId,
+      email: claims.email,
+      sessionId: claims.sessionId,
+      orgId: claims.orgId,
+      jti: claims.jti,
+      tokenExpiresAt: claims.expiresAt,
+    };
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = authenticate;

@@ -2,7 +2,7 @@
 // Briques réutilisables : une seule définition par type de champ.
 
 const { z } = require('zod');
-const { otp: otpConfig } = require('../../../config/auth.config');
+const { otp: otpConfig } = require('../../../config/auth');
 const { normalizePhone, isValidE164 } = require('../policies/phone.policy');
 const { evaluatePassword } = require('../policies/password.policy');
 

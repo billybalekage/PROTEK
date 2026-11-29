@@ -1,3 +1,5 @@
+require("./env");
+
 const toInt = (value, fallback) => {
     const n = parseInt(value, 10)
     return Number.isNaN(n) ? fallback : n
@@ -29,7 +31,7 @@ module.exports = Object.freeze({
     otp: {
         length: 6,
         ttlMs: 10 * MINUTE,
-        maxAttemps: 5,
+        maxAttempts: 5,
         resendCooldownMs: 60 * 1000
     },
 

@@ -35,7 +35,7 @@ const signAccessToken = ({ userId, email, sessionId, orgId}) => {
 const verifyAccessToken = (token) => {
     try {
         const payload = jwt.verify(token, jwtConfig.accessSecret, {
-            algorithms: 'HS256', 
+            algorithms: ['HS256'],
             issuer: jwtConfig.issuer,
             audience: jwtConfig.audience
         })

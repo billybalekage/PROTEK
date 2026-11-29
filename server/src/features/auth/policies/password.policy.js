@@ -1,7 +1,7 @@
 // server/src/features/auth/policies/password.policy.js
 // Règles pures (aucune dépendance Express/Prisma) : retourne la liste des violations.
 
-const { password: cfg } = require('../../../config/auth.config');
+const { password: cfg } = require('../../../config/auth');
 
 // Liste de base ; à enrichir ou remplacer par une liste plus large au besoin.
 const COMMON_PASSWORDS = new Set([

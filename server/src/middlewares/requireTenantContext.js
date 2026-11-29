@@ -1,21 +1,15 @@
 "use strict";
 
-const { OperationalError } = require("../shared/errors/errors");
+const { TokenInvalidError } = require("../shared/errors/auth.error");
 
 /**
- * À monter après un middleware d'authentification qui vérifie le jeton
- * et place l'identité authentifiée dans req.user.
+ * Contexte d'isolation des données : compte personnel (orgId null) ou organisation.
+ * Les repositories métiers filtrent TOUJOURS sur req.tenant.
  */
-module.exports = function requireTenantContext(req, res, next) {
-  if (!req.user) {
-    return next(new OperationalError("UNAUTHORIZED"));
-  }
-
-  const tenantId = req.user.tenantId;
-  if (typeof tenantId !== "string" || tenantId.trim().length === 0) {
-    return next(new OperationalError("TENANT_CONTEXT_REQUIRED"));
-  }
-
-  req.tenantId = tenantId;
+function requireTenantContext(req, res, next) {
+  if (!req.user) return next(new TokenInvalidError("Authentification requise."));
+  req.tenant = { userId: req.user.id, orgId: req.user.orgId || null };
   return next();
-};
+}
+
+module.exports = requireTenantContext;

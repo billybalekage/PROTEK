@@ -113,5 +113,4 @@ module.exports = {
   TokenInvalidError,
   TokenReuseDetectedError,
   OtpInvalidError,
-  ForbiddenError,
 };

@@ -1,4 +1,4 @@
-const ValidationError = require('../errors/validation.error');
+const ValidationError = require('../errors/validator.error');
 
 const ROOT_SEGMENTS = ['body', 'query', 'params'];
 

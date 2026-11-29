@@ -2,6 +2,7 @@
 
 const errorHandler = require("../middlewares/errorHandler");
 const { ERROR_CODES, NormativeError } = require("../shared/errors/errors");
+const AppError = require("../shared/errors/AppError");
 const {
   NormativeError: CoreNormativeError,
   NORMATIVE_ERROR_CODES,
@@ -128,6 +129,34 @@ describe("errorHandler", () => {
       }
     })
   });
+
+  test("preserves AppError status, code, and details", () => {
+    const response = buildResponse();
+    const details = [{ field: "email", message: "Adresse invalide." }];
+
+    errorHandler(
+      new AppError("Entrée invalide.", {
+        statusCode: 422,
+        code: "VALIDATION_ERROR",
+        details,
+      }),
+      { id: "request-app-error" },
+      response,
+      jest.fn(),
+    );
+
+    expect(response.status).toHaveBeenCalledWith(422);
+    expect(response.json).toHaveBeenCalledWith({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Entrée invalide.",
+        details,
+        requestId: "request-app-error",
+      },
+    });
+  });
+
   test("delegates to Express when headers were already sent", () => {
     const response = buildResponse(true)
     const next = jest.fn()

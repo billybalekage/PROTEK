@@ -24,8 +24,12 @@ const schema = Joi.object({
     .uri({ scheme: ["postgresql", "postgres"] })
     .required(),
 
-  JWT_SECRET: Joi.string().min(32), //Resolve regex patern() require and more
-  JWT_EXPIRES_IN: Joi.string().default("15m"),
+  JWT_ACCESS_SECRET: Joi.string().min(32).required(),
+  JWT_ISSUER: Joi.string().default("protek_apis"),
+  JWT_AUDIENCE: Joi.string().default("protek_clients"),
+  JWT_TTL_SECONDS: Joi.number().integer().positive().default(900),
+  REFRESH_TTL_DAY: Joi.number().integer().positive().default(30),
+  BCRYPTROUNDS: Joi.number().integer().min(10).max(15).default(12),
 
   // Liste d'origines séparées
   CORS_ORIGINS: Joi.string().required(),
@@ -64,10 +68,6 @@ const env = Object.freeze({
   port: value.PORT,
   trustProxy: value.TRUST_PROXY,
   databaseUrl: value.DATABASE_URL,
-  jwt: Object.freeze({
-    secret: value.JWT_SECRET,
-    expiresIn: value.JWT_EXPIRES_IN,
-  }),
   corsOrigins: value.CORS_ORIGINS.split(",")
     .map((o) => o.trim())
     .filter(Boolean),

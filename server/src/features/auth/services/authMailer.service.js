@@ -4,7 +4,7 @@ const mailer = require("../../../shared/infra/mailer");
 const logger = require("../../../config/logger");
 const mails = require("../mails/auth.mails");
 
-const dispatch = (to, template, kind) => {
+const dispatch = (to, template, kind, { propagateError = false } = {}) =>
   Promise.resolve()
     .then(() => mailer.send({ to, ...template }))
     .catch((err) => {
@@ -12,8 +12,8 @@ const dispatch = (to, template, kind) => {
         { kind, err: { name: err.name, code: err.code } },
         "Échec de l'envoi d'un e-mail d'authentification",
       );
+      if (propagateError) throw err;
     });
-};
 
 module.exports = {
   sendEmailVerification: (user, { code }) =>
@@ -57,5 +57,30 @@ module.exports = {
       email,
       mails.emailChanged({ fullName, newEmail }),
       "email_changed",
+    ),
+  sendTwoFactorCode: (
+    user,
+    { code, enrollment = false, disabling = false },
+  ) =>
+    dispatch(
+      user.email,
+      mails.twoFactorCode({
+        fullName: user.fullName,
+        code,
+        enrollment,
+        disabling,
+      }),
+      enrollment
+        ? "two_factor_enrollment"
+        : disabling
+          ? "two_factor_disable"
+          : "two_factor_login",
+      { propagateError: true },
+    ),
+  sendTwoFactorDisabled: (user) =>
+    dispatch(
+      user.email,
+      mails.twoFactorDisabled({ fullName: user.fullName }),
+      "two_factor_disabled",
     ),
 };

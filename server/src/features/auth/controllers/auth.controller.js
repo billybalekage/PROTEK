@@ -6,6 +6,13 @@ const authService = require("../services/auth.service");
 const tokenService = require("../services/token.service");
 const transport = require("./transport");
 
+const sendLoginResult = (req, res, result) => {
+  if (result.mfaToken) {
+    return res.status(202).json({ data: result });
+  }
+  return transport.sendTokens(req, res, result);
+};
+
 const signup = asyncHandler(async (req, res) => {
   const data = await authService.signup(
     req.body,
@@ -35,11 +42,32 @@ const resendCode = asyncHandler(async (req, res) => {
 });
 
 const login = asyncHandler(async (req, res) => {
-  const { user, tokens } = await authService.login(
+  const result = await authService.login(
     req.body,
     transport.requestContext(req),
   );
-  transport.sendTokens(req, res, { user, tokens });
+  sendLoginResult(req, res, result);
+});
+
+const loginWithGoogle = asyncHandler(async (req, res) => {
+  const result = await authService.loginWithGoogle(
+    req.body,
+    transport.requestContext(req),
+  );
+  sendLoginResult(req, res, result);
+});
+
+const verifyTwoFactor = asyncHandler(async (req, res) => {
+  const result = await authService.verifyLoginTwoFactor(
+    req.body,
+    transport.requestContext(req),
+  );
+  transport.sendTokens(req, res, result);
+});
+
+const resendTwoFactor = asyncHandler(async (req, res) => {
+  const data = await authService.resendLoginTwoFactorCode(req.body);
+  res.json({ data });
 });
 
 const refresh = asyncHandler(async (req, res) => {
@@ -92,6 +120,9 @@ module.exports = {
   verifyEmail,
   resendCode,
   login,
+  loginWithGoogle,
+  verifyTwoFactor,
+  resendTwoFactor,
   refresh,
   logout,
   forgotPassword,

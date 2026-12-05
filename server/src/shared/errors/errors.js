@@ -115,58 +115,28 @@ const ERROR_CODES = Object.freeze({
     category: "operational",
   }),
   MFA_REQUIRED: Object.freeze({
-    statusCode: 501,
-    message: "La vérification à deux facteurs n'est pas encore disponible.",
-    category: "operational",
-  }),
-  INVALID_CREDENTIALS: Object.freeze({
     statusCode: 401,
-    message: "E-mail ou mot de passe incorrect.",
+    message: "La vérification à deux facteurs est requise.",
     category: "operational",
   }),
-  ACCOUNT_LOCKED: Object.freeze({
-    statusCode: 403,
-    message: "Compte temporairement verrouillé suite à trop de tentatives échouées.",
-    category: "operational",
-  }),
-  CAPTCHA_REQUIRED: Object.freeze({
-    statusCode: 429,
-    message: "Une vérification CAPTCHA est requise pour continuer.",
-    category: "operational",
-  }),
-  EMAIL_NOT_VERIFIED: Object.freeze({
-    statusCode: 403,
-    message: "Veuillez confirmer votre adresse e-mail avant de vous connecter.",
-    category: "operational",
-  }),
-  ACCOUNT_SUSPENDED: Object.freeze({
-    statusCode: 403,
-    message: "Ce compte est suspendu. Contactez le support.",
-    category: "operational",
-  }),
-  TOKEN_INVALID: Object.freeze({
+  AUTH_CHALLENGE_INVALID: Object.freeze({
     statusCode: 401,
-    message: "Jeton invalide ou expiré.",
+    message: "Le défi d'authentification est invalide ou expiré.",
     category: "operational",
   }),
-  TOKEN_REUSE_DETECTED: Object.freeze({
-    statusCode: 401,
-    message: "Réutilisation de jeton détectée. Reconnectez-vous.",
-    category: "operational",
-  }),
-  OTP_INVALID: Object.freeze({
+  PASSKEY_INVALID: Object.freeze({
     statusCode: 400,
-    message: "Code de vérification invalide ou expiré.",
+    message: "La vérification de la passkey a échoué.",
     category: "operational",
   }),
-  EMAIL_ALREADY_USED: Object.freeze({
-    statusCode: 409,
-    message: "Cette adresse e-mail est déjà associée à un compte.",
+  GOOGLE_AUTH_UNAVAILABLE: Object.freeze({
+    statusCode: 503,
+    message: "La connexion Google n'est pas configurée sur ce serveur.",
     category: "operational",
   }),
-  MFA_REQUIRED: Object.freeze({
-    statusCode: 501,
-    message: "La vérification à deux facteurs n'est pas encore disponible.",
+  WEBAUTHN_UNAVAILABLE: Object.freeze({
+    statusCode: 503,
+    message: "La connexion par passkey n'est pas configurée sur ce serveur.",
     category: "operational",
   }),
   VOLTAGE_DROP_EXCEEDED: Object.freeze({

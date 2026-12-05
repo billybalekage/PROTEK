@@ -11,6 +11,8 @@ const limiters = require("./auth.limiters");
 const auth = require("../controllers/auth.controller");
 const account = require("../controllers/account.controller");
 const sessions = require("../controllers/session.controller");
+const twoFactor = require("../controllers/twoFactor.controller");
+const passkeys = require("../controllers/passkey.controller");
 
 router.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -43,6 +45,35 @@ router.post(
   auth.login,
 );
 router.post(
+  "/google",
+  limiters.loginPerIp,
+  validate(validators.googleLogin),
+  auth.loginWithGoogle,
+);
+router.post(
+  "/2fa/verify",
+  limiters.otpAttempt,
+  validate(validators.verifyTwoFactor),
+  auth.verifyTwoFactor,
+);
+router.post(
+  "/2fa/resend",
+  limiters.otpSend,
+  validate(validators.resendTwoFactor),
+  auth.resendTwoFactor,
+);
+router.post(
+  "/passkeys/authentication/options",
+  limiters.loginPerIp,
+  passkeys.authenticationOptions,
+);
+router.post(
+  "/passkeys/authentication/verify",
+  limiters.loginPerIp,
+  validate(validators.verifyPasskeyAuthentication),
+  passkeys.verifyAuthentication,
+);
+router.post(
   "/refresh",
   limiters.refresh,
   validate(validators.refresh),
@@ -69,6 +100,47 @@ router.post(
 );
 
 router.get("/me", authenticate, limiters.authed, account.me);
+router.post(
+  "/2fa/enable",
+  authenticate,
+  limiters.authed,
+  validate(validators.enableTwoFactor),
+  twoFactor.enable,
+);
+router.post(
+  "/2fa/enable/verify",
+  authenticate,
+  limiters.authed,
+  validate(validators.verifyTwoFactorEnrollment),
+  twoFactor.verifyEnrollment,
+);
+router.post(
+  "/2fa/disable/request",
+  authenticate,
+  limiters.authed,
+  validate(validators.requestDisableTwoFactor),
+  twoFactor.requestDisable,
+);
+router.post(
+  "/2fa/disable",
+  authenticate,
+  limiters.authed,
+  validate(validators.disableTwoFactor),
+  twoFactor.disable,
+);
+router.post(
+  "/passkeys/registration/options",
+  authenticate,
+  limiters.authed,
+  passkeys.registrationOptions,
+);
+router.post(
+  "/passkeys/registration/verify",
+  authenticate,
+  limiters.authed,
+  validate(validators.verifyPasskeyRegistration),
+  passkeys.verifyRegistration,
+);
 router.post(
   "/change-password",
   authenticate,

@@ -219,4 +219,5 @@ module.exports = {
   listSessions,
   revokeSession,
   revokeOtherSessions,
+  assertCurrentPassword,
 };

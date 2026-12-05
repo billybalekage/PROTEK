@@ -46,6 +46,12 @@ const findAuthByEmail = (email, tx) =>
     select: AUTH_SELECT,
   });
 
+const findAuthByGoogleId = (googleId, tx) =>
+  db(tx).user.findUnique({
+    where: { googleId },
+    select: AUTH_SELECT,
+  });
+
 const findPublicByEmail = (email, tx) =>
   db(tx).user.findUnique({
     where: { email: normalizeEmail(email) },
@@ -92,6 +98,19 @@ const updateEmail = async (userId, newEmail, now, tx) => {
   }
 };
 
+const linkGoogleId = (userId, googleId, tx) =>
+  db(tx).user.update({
+    where: { id: userId },
+    data: { googleId },
+    select: AUTH_SELECT,
+  });
+
+const setTwoFactorEnabled = (userId, enabled, tx) =>
+  db(tx).user.updateMany({
+    where: { id: userId, status: "ACTIVE" },
+    data: { twoFactorEnabled: enabled },
+  });
+
 const registerFailedLogin = async (userId, { now, resetAfterMs }, tx) => {
   const client = db(tx);
   await client.user.updateMany({
@@ -131,11 +150,14 @@ module.exports = {
   findById,
   findAuthById,
   findAuthByEmail,
+  findAuthByGoogleId,
   findPublicByEmail,
   create,
   markEmailVerified,
   updatePasswordHash,
   updateEmail,
+  linkGoogleId,
+  setTwoFactorEnabled,
   registerFailedLogin,
   lockAccount,
   clearLoginFailures,

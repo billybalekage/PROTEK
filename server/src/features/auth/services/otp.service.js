@@ -74,4 +74,7 @@ const consumeCode = async (otpId, now, tx) => {
   if (!consumed) throw new OtpInvalidError();
 };
 
-module.exports = { issue, verifyCode, consumeCode };
+const invalidateActive = (userId, purpose, now) =>
+  otpRepository.invalidateActive(userId, purpose, now);
+
+module.exports = { issue, verifyCode, consumeCode, invalidateActive };

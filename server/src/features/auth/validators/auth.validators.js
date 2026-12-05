@@ -63,6 +63,58 @@ const verifyTwoFactor = z.object({
     .strict(),
 });
 
+const resendTwoFactor = z.object({
+  body: z.object({ mfaToken: c.opaqueToken }).strict(),
+});
+
+const googleLogin = z.object({
+  body: z.object({ idToken: z.string().min(1).max(16384) }).strict(),
+});
+
+const verifyTwoFactorEnrollment = z.object({
+  body: z.object({ code: c.otpCode }).strict(),
+});
+
+const enableTwoFactor = z.object({
+  body: z.object({ currentPassword: c.loginPassword }).strict(),
+});
+
+const disableTwoFactor = z.object({
+  body: z.object({ code: c.otpCode }).strict(),
+});
+
+const requestDisableTwoFactor = z.object({
+  body: z.object({ currentPassword: c.loginPassword }).strict(),
+});
+
+const passkeyResponse = z
+  .object({
+    id: z.string().min(1).max(2048),
+    rawId: z.string().min(1).max(2048),
+    type: z.literal("public-key"),
+    response: z.record(z.string(), z.unknown()),
+  })
+  .passthrough();
+
+const verifyPasskeyRegistration = z.object({
+  body: z
+    .object({
+      challengeId: c.opaqueToken,
+      response: passkeyResponse,
+      deviceName: z.string().trim().max(100).optional(),
+    })
+    .strict(),
+});
+
+const verifyPasskeyAuthentication = z.object({
+  body: z
+    .object({
+      challengeId: c.opaqueToken,
+      response: passkeyResponse,
+    })
+    .strict(),
+});
+
 // --- Jetons ------------------------------------------------------------------
 
 // Web : refresh token dans un cookie httpOnly (body vide).
@@ -133,6 +185,14 @@ module.exports = {
   resendOtp,
   login,
   verifyTwoFactor,
+  resendTwoFactor,
+  googleLogin,
+  verifyTwoFactorEnrollment,
+  enableTwoFactor,
+  disableTwoFactor,
+  requestDisableTwoFactor,
+  verifyPasskeyRegistration,
+  verifyPasskeyAuthentication,
   refresh,
   logout,
   forgotPassword,

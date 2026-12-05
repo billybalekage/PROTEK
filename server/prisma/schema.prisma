@@ -42,6 +42,14 @@ enum OtpPurpose {
   LOGIN_2FA
   PASSWORD_RESET
   EMAIL_CHANGE
+  TWO_FACTOR_ENROLLMENT
+  TWO_FACTOR_DISABLE
+}
+
+enum AuthChallengePurpose {
+  LOGIN_2FA
+  PASSKEY_REGISTRATION
+  PASSKEY_AUTHENTICATION
 }
 
 model User {
@@ -58,22 +66,23 @@ model User {
   emailVerifiedAt DateTime?
   googleId        String?   @unique
 
-  twoFactorEnabled   Boolean @default(false)
+  twoFactorEnabled    Boolean @default(false)
   totpSecretEncrypted String?
 
-  failedLoginCount Int       @default(0)
+  failedLoginCount  Int       @default(0)
   lastFailedLoginAt DateTime?
-  lockoutLevel     Int       @default(0)
-  lockedUntil      DateTime?
+  lockoutLevel      Int       @default(0)
+  lockedUntil       DateTime?
 
-  organizations UserOrganization[]
-  projects      Project[]          @relation("UserProjects")
-  auditLogs     AuditLog[]
-  sessions      Session[]
-  refreshTokens RefreshToken[]
-  otpCodes      OtpCode[]
-  passkeys      PasskeyCredential[]
-  invitationsSent Invitation[]     @relation("InvitationInviter")
+  organizations   UserOrganization[]
+  projects        Project[]           @relation("UserProjects")
+  auditLogs       AuditLog[]
+  sessions        Session[]
+  refreshTokens   RefreshToken[]
+  otpCodes        OtpCode[]
+  passkeys        PasskeyCredential[]
+  authChallenges  AuthChallenge[]
+  invitationsSent Invitation[]        @relation("InvitationInviter")
 
   @@map("users")
 }
@@ -175,15 +184,15 @@ model RevokedAccessToken {
 }
 
 model OtpCode {
-  id          String     @id @default(uuid())
-  userId      String
-  purpose     OtpPurpose
-  codeHash    String
-  target      String?
-  attempts    Int        @default(0)
-  expiresAt   DateTime
-  consumedAt  DateTime?
-  createdAt   DateTime   @default(now())
+  id         String     @id @default(uuid())
+  userId     String
+  purpose    OtpPurpose
+  codeHash   String
+  target     String?
+  attempts   Int        @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime   @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -207,6 +216,23 @@ model PasskeyCredential {
 
   @@index([userId])
   @@map("passkey_credentials")
+}
+
+model AuthChallenge {
+  id         String               @id
+  purpose    AuthChallengePurpose
+  userId     String?
+  sessionId  String?
+  challenge  String?
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime             @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, expiresAt])
+  @@index([expiresAt])
+  @@map("auth_challenges")
 }
 
 model Project {
@@ -256,7 +282,6 @@ model ComponentCatalog {
   @@index([organizationId])
   @@map("component_catalogs")
 }
-
 
 model AuditLog {
   id        String   @id @default(uuid())

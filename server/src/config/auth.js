@@ -62,6 +62,18 @@ module.exports = Object.freeze({
       "https://challenges.cloudflare.com/turnstile/v0/siteverify",
     timeoutMs: 5000,
   },
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID,
+  },
+  webauthn: {
+    rpName: process.env.WEBAUTHN_RP_NAME || "PROTEK",
+    rpID: process.env.WEBAUTHN_RP_ID || "localhost",
+    origins: (process.env.WEBAUTHN_ORIGINS || "http://localhost:3000")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+    challengeTtlMs: 5 * MINUTE,
+  },
   cookie: {
     name: "protek_rt",
     secure: process.env.NODE_ENV === "production",

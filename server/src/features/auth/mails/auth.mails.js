@@ -138,6 +138,54 @@ const emailChanged = ({ fullName, newEmail }) => ({
   text: `${greeting(fullName)}\n\nL'adresse e-mail de votre compte est désormais ${newEmail}.\nSi ce n'est pas vous, contactez ${brand.supportEmail}.`,
 });
 
+const twoFactorCode = ({
+  fullName,
+  code,
+  enrollment = false,
+  disabling = false,
+}) => {
+  const instruction = enrollment
+    ? `Utilisez ce code pour activer la double authentification. Il est valable ${ttlMinutes} minutes.`
+    : disabling
+      ? `Utilisez ce code pour désactiver la double authentification. Il est valable ${ttlMinutes} minutes.`
+      : `Utilisez ce code pour terminer votre connexion. Il est valable ${ttlMinutes} minutes.`;
+
+  return {
+    subject: enrollment
+      ? `Activation de la double authentification ${brand.name}`
+      : disabling
+        ? `Désactivation de la double authentification ${brand.name}`
+        : `Code de connexion ${brand.name}`,
+  html: renderLayout({
+    preheader: enrollment
+      ? "Confirmez l'activation de la double authentification"
+      : disabling
+        ? "Confirmez la désactivation de la double authentification"
+        : "Code de vérification de connexion",
+    bodyHtml:
+      paragraph(escapeHtml(greeting(fullName))) +
+      paragraph(instruction) +
+      renderCode(code) +
+      paragraph(ignoreNote),
+  }),
+  text: `${greeting(fullName)}\n\nCode de vérification : ${code}\nValable ${ttlMinutes} minutes.\n\n${ignoreNote}`,
+  };
+};
+
+const twoFactorDisabled = ({ fullName }) => ({
+  subject: `Double authentification désactivée ${brand.name}`,
+  html: renderLayout({
+    preheader: "La double authentification a été désactivée",
+    bodyHtml:
+      paragraph(escapeHtml(greeting(fullName))) +
+      paragraph("La double authentification de votre compte a été désactivée.") +
+      paragraph(
+        `Si ce n'est pas vous, changez votre mot de passe et révoquez vos autres sessions. ${escapeHtml(brand.supportEmail)}`,
+      ),
+  }),
+  text: `${greeting(fullName)}\n\nLa double authentification de votre compte a été désactivée. Si ce n'est pas vous, changez votre mot de passe et révoquez vos autres sessions.\n${brand.supportEmail}`,
+});
+
 module.exports = {
   emailVerification,
   passwordReset,
@@ -146,4 +194,6 @@ module.exports = {
   newDeviceLogin,
   emailChangeCode,
   emailChanged,
+  twoFactorCode,
+  twoFactorDisabled,
 };

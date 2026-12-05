@@ -7,27 +7,38 @@ jest.mock("../../../shared/infra/prisma", () => ({
 jest.mock("../../../shared/audit/audit.repository");
 jest.mock("../repositories/user.repository");
 jest.mock("../repositories/session.repository");
+jest.mock("../repositories/authChallenge.repository");
 jest.mock("../services/otp.service");
 jest.mock("../services/lockout.service");
 jest.mock("../services/token.service");
 jest.mock("../services/authMailer.service");
+jest.mock("../services/account.service", () => ({
+  assertCurrentPassword: jest.fn(),
+}));
 jest.mock("../providers/captcha.provider");
+jest.mock("../providers/google.provider");
 jest.mock("../providers/hash.provider", () => ({
   hashPassword: jest.fn().mockResolvedValue("hashed-password"),
   verifyPassword: jest.fn(),
+  sha256: jest.fn((value) => `hash:${value}`),
+  generateOpaqueToken: jest.fn(() => "opaque-mfa-token"),
 }));
 
 const auditRepository = require("../../../shared/audit/audit.repository");
 const userRepository = require("../repositories/user.repository");
 const sessionRepository = require("../repositories/session.repository");
+const authChallengeRepository = require("../repositories/authChallenge.repository");
 const otpService = require("../services/otp.service");
 const lockoutService = require("../services/lockout.service");
 const tokenService = require("../services/token.service");
 const authMailer = require("../services/authMailer.service");
+const accountService = require("../services/account.service");
 const captcha = require("../providers/captcha.provider");
+const googleProvider = require("../providers/google.provider");
 const {
   hashPassword,
   verifyPassword,
+  generateOpaqueToken,
 } = require("../providers/hash.provider");
 const { runInTransaction } = require("../../../shared/infra/prisma");
 const {
@@ -64,6 +75,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   runInTransaction.mockImplementation((callback) => callback({}));
   hashPassword.mockResolvedValue("hashed-password");
+  generateOpaqueToken.mockReturnValue("opaque-mfa-token");
   otpService.issue.mockResolvedValue({
     issued: true,
     code: "123456",
@@ -79,6 +91,8 @@ beforeEach(() => {
     accessToken: "access",
     refreshToken: "refresh",
   });
+  authChallengeRepository.deleteExpired.mockResolvedValue({});
+  authChallengeRepository.create.mockResolvedValue({});
 });
 
 describe("signup and email verification", () => {
@@ -211,7 +225,6 @@ describe("login", () => {
       userAgent: "Test agent",
       ipAddress: "127.0.0.1",
     });
-
     expect(result.user).not.toHaveProperty("passwordHash");
     expect(result.tokens.sessionId).toBe("session-1");
     expect(tokenService.startSession).toHaveBeenCalledWith({
@@ -220,6 +233,213 @@ describe("login", () => {
       now: NOW,
     });
     expect(lockoutService.clearOnSuccess).toHaveBeenCalledWith("user-1");
+  });
+
+  test("requires an emailed one-time code when password login has MFA enabled", async () => {
+    userRepository.findAuthByEmail.mockResolvedValue(
+      makeUser({ twoFactorEnabled: true }),
+    );
+    verifyPassword.mockResolvedValue(true);
+
+    await expect(
+      service.login(credentials, { now: NOW }),
+    ).resolves.toMatchObject({
+      status: "MFA_REQUIRED",
+      mfaToken: "opaque-mfa-token",
+    });
+    expect(otpService.issue).toHaveBeenCalledWith({
+      userId: "user-1",
+      purpose: "LOGIN_2FA",
+      now: NOW,
+    });
+    expect(authMailer.sendTwoFactorCode).toHaveBeenCalled();
+    expect(tokenService.startSession).not.toHaveBeenCalled();
+  });
+
+  test("invalidates the OTP and challenge when the MFA email cannot be sent", async () => {
+    userRepository.findAuthByEmail.mockResolvedValue(
+      makeUser({ twoFactorEnabled: true }),
+    );
+    verifyPassword.mockResolvedValue(true);
+    authMailer.sendTwoFactorCode.mockRejectedValue(new Error("SMTP unavailable"));
+    authChallengeRepository.create.mockResolvedValue({ id: "challenge-row" });
+
+    await expect(
+      service.login(credentials, { now: NOW }),
+    ).rejects.toThrow("SMTP unavailable");
+    expect(otpService.invalidateActive).toHaveBeenCalledWith(
+      "user-1",
+      "LOGIN_2FA",
+      NOW,
+    );
+    expect(authChallengeRepository.consume).toHaveBeenCalledWith(
+      "challenge-row",
+      "LOGIN_2FA",
+      NOW,
+    );
+  });
+
+  test("consumes the MFA challenge and OTP before creating a session", async () => {
+    authChallengeRepository.findActive.mockResolvedValue({
+      id: "stored-challenge-hash",
+      userId: "user-1",
+    });
+    userRepository.findAuthById.mockResolvedValue(
+      makeUser({ twoFactorEnabled: true }),
+    );
+    otpService.verifyCode.mockResolvedValue({ id: "otp-1" });
+    authChallengeRepository.consume.mockResolvedValue(true);
+
+    const result = await service.verifyLoginTwoFactor(
+      { mfaToken: "opaque-mfa-token", code: "123456" },
+      { now: NOW },
+    );
+
+    expect(result.tokens.sessionId).toBe("session-1");
+    expect(otpService.consumeCode).toHaveBeenCalledWith(
+      "otp-1",
+      NOW,
+      expect.anything(),
+    );
+    expect(authChallengeRepository.consume).toHaveBeenCalledWith(
+      "stored-challenge-hash",
+      "LOGIN_2FA",
+      NOW,
+      expect.anything(),
+    );
+  });
+
+  test("links a verified Google identity to an existing verified account", async () => {
+    const user = makeUser({ googleId: null });
+    googleProvider.verifyIdToken.mockResolvedValue({
+      googleId: "google-subject",
+      email: user.email,
+      fullName: user.fullName,
+    });
+    userRepository.findAuthByGoogleId.mockResolvedValue(null);
+    userRepository.findAuthByEmail.mockResolvedValue(user);
+    userRepository.linkGoogleId.mockResolvedValue({
+      ...user,
+      googleId: "google-subject",
+    });
+
+    const result = await service.loginWithGoogle(
+      { idToken: "google-id-token" },
+      { now: NOW },
+    );
+
+    expect(userRepository.linkGoogleId).toHaveBeenCalledWith(
+      "user-1",
+      "google-subject",
+    );
+    expect(result.tokens.sessionId).toBe("session-1");
+  });
+
+  test("continues Google login by stable provider ID after the account email changes", async () => {
+    userRepository.findAuthByGoogleId.mockResolvedValue(
+      makeUser({
+        email: "new-address@example.cd",
+        googleId: "google-subject",
+      }),
+    );
+    googleProvider.verifyIdToken.mockResolvedValue({
+      googleId: "google-subject",
+      email: "old-address@example.cd",
+      fullName: "Jean Kabila",
+    });
+
+    await expect(
+      service.loginWithGoogle(
+        { idToken: "google-id-token" },
+        { now: NOW },
+      ),
+    ).resolves.toMatchObject({ tokens: { sessionId: "session-1" } });
+  });
+
+  test("enables MFA only after the enrollment code has been consumed", async () => {
+    userRepository.findAuthById.mockResolvedValue(makeUser());
+    accountService.assertCurrentPassword.mockResolvedValue(undefined);
+    otpService.issue.mockResolvedValue({
+      issued: true,
+      code: "123456",
+      expiresAt: NOW,
+    });
+    otpService.verifyCode.mockResolvedValue({ id: "enrollment-otp" });
+    userRepository.setTwoFactorEnabled.mockResolvedValue({ count: 1 });
+
+    await service.enableTwoFactor(
+      { userId: "user-1", currentPassword: PASSWORD },
+      { now: NOW },
+    );
+    await service.verifyTwoFactorEnrollment(
+      { userId: "user-1", code: "123456" },
+      { now: NOW },
+    );
+
+    expect(otpService.consumeCode).toHaveBeenCalledWith(
+      "enrollment-otp",
+      NOW,
+      expect.anything(),
+    );
+    expect(userRepository.setTwoFactorEnabled).toHaveBeenCalledWith(
+      "user-1",
+      true,
+      expect.anything(),
+    );
+  });
+
+  test("requires a fresh email OTP and current password to disable MFA", async () => {
+    userRepository.findAuthById.mockResolvedValue(
+      makeUser({ twoFactorEnabled: true }),
+    );
+    accountService.assertCurrentPassword.mockResolvedValue(undefined);
+    otpService.issue.mockResolvedValue({
+      issued: true,
+      code: "123456",
+      expiresAt: NOW,
+    });
+
+    await service.requestTwoFactorDisable(
+      { userId: "user-1", currentPassword: PASSWORD },
+      { now: NOW },
+    );
+
+    expect(otpService.issue).toHaveBeenCalledWith({
+      userId: "user-1",
+      purpose: "TWO_FACTOR_DISABLE",
+      now: NOW,
+    });
+    expect(authMailer.sendTwoFactorCode).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "user-1" }),
+      expect.objectContaining({ disabling: true }),
+    );
+  });
+
+  test("disabling MFA consumes its code and revokes other sessions", async () => {
+    userRepository.findAuthById.mockResolvedValue(
+      makeUser({ twoFactorEnabled: true }),
+    );
+    otpService.verifyCode.mockResolvedValue({ id: "disable-otp" });
+    userRepository.setTwoFactorEnabled.mockResolvedValue({ count: 1 });
+
+    await expect(
+      service.disableTwoFactor(
+        { userId: "user-1", sessionId: "session-1", code: "123456" },
+        { now: NOW },
+      ),
+    ).resolves.toEqual({ status: "TWO_FACTOR_DISABLED" });
+
+    expect(otpService.verifyCode).toHaveBeenCalledWith({
+      userId: "user-1",
+      purpose: "TWO_FACTOR_DISABLE",
+      code: "123456",
+      now: NOW,
+    });
+    expect(tokenService.revokeAllSessions).toHaveBeenCalledWith(
+      "user-1",
+      { exceptSessionId: "session-1", now: NOW },
+      expect.anything(),
+    );
   });
 
   test("refuses suspended and pending accounts after correct password validation", async () => {

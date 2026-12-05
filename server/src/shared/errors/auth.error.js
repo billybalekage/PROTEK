@@ -52,9 +52,45 @@ class AccountSuspendedError extends AppError {
 
 class TwoFactorRequiredError extends AppError {
   constructor() {
-    super("La vérification à deux facteurs est requise mais pas encore disponible.", {
-      statusCode: 501,
+    super("La vérification à deux facteurs est requise.", {
+      statusCode: 401,
       code: "MFA_REQUIRED",
+    });
+  }
+}
+
+class AuthChallengeInvalidError extends AppError {
+  constructor() {
+    super("Le défi d'authentification est invalide ou expiré.", {
+      statusCode: 401,
+      code: "AUTH_CHALLENGE_INVALID",
+    });
+  }
+}
+
+class PasskeyInvalidError extends AppError {
+  constructor() {
+    super("La vérification de la passkey a échoué.", {
+      statusCode: 400,
+      code: "PASSKEY_INVALID",
+    });
+  }
+}
+
+class GoogleAuthUnavailableError extends AppError {
+  constructor() {
+    super("La connexion Google n'est pas configurée sur ce serveur.", {
+      statusCode: 503,
+      code: "GOOGLE_AUTH_UNAVAILABLE",
+    });
+  }
+}
+
+class WebAuthnUnavailableError extends AppError {
+  constructor() {
+    super("La connexion par passkey n'est pas configurée sur ce serveur.", {
+      statusCode: 503,
+      code: "WEBAUTHN_UNAVAILABLE",
     });
   }
 }
@@ -129,6 +165,10 @@ module.exports = {
   ForbiddenError,
   AccountSuspendedError,
   TwoFactorRequiredError,
+  AuthChallengeInvalidError,
+  PasskeyInvalidError,
+  GoogleAuthUnavailableError,
+  WebAuthnUnavailableError,
   EmailAlreadyUsedError,
   EmailNotVerifiedError,
   TokenInvalidError,

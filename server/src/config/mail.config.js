@@ -8,6 +8,8 @@ const logoUrl = process.env.MAIL_LOGO_URL || null;
 if (!["smtp", "console"].includes(driver)) {
   throw new Error(`MAIL_DRIVER inconnu : ${driver}`);
 }
+
+// Preparation pour la production
 if (driver === "console" && process.env.NODE_ENV === "production") {
   throw new Error('Le driver mail "console" est interdit en production.');
 }

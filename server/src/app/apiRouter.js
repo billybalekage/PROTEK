@@ -1,5 +1,3 @@
-"use strict";
-
 const express = require("express");
 const authenticate = require("../middlewares/authenticate");
 const requireTenantContext = require("../middlewares/requireTenantContext");

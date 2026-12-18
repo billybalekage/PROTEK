@@ -92,7 +92,7 @@ module.exports = Object.freeze({
     authed: { windowMs: 15 * MINUTE, limit: 30 },
   },
   invitation: {
-    ttlMs: 48 * HOUR,
+    ttlMs: 48 * HOUR, // expire en 2 jours
     bytes: 32,
   },
   lockout: {

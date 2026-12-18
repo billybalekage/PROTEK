@@ -10,8 +10,9 @@ const {
 } = require("../../../shared/infra/mailer/layout");
 
 const ttlMinutes = Math.round(otp.ttlMs / 60000);
-const ignoreNote =
-  "Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail.";
+
+// Mis en securité
+const ignoreNote ="Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail.";
 const greeting = (fullName) => {
   const first = String(fullName || "")
     .trim()
@@ -22,7 +23,7 @@ const paragraph = (html) =>
   `<p style="margin:0 0 16px;line-height:1.55;">${html}</p>`;
 
 const emailVerification = ({ fullName, code }) => ({
-  subject: `Votre code de vérification ${brand.name}`,
+  subject: `Code de vérification de l'adress email ${brand.name}`,
   html: renderLayout({
     preheader: "Confirmez votre adresse e-mail",
     bodyHtml:
@@ -37,13 +38,13 @@ const emailVerification = ({ fullName, code }) => ({
 });
 
 const passwordReset = ({ fullName, code }) => ({
-  subject: `Réinitialisation de votre mot de passe ${brand.name}`,
+  subject: `Réinitialisation du mot de passe ${brand.name}`,
   html: renderLayout({
     preheader: "Code de réinitialisation du mot de passe",
     bodyHtml:
       paragraph(escapeHtml(greeting(fullName))) +
       paragraph(
-        `Utilisez ce code pour choisir un nouveau mot de passe. Il est valable ${ttlMinutes} minutes.`,
+        `Utilisez ce code pour choisir un nouveau mot de passe. le code est valable ${ttlMinutes} minutes.`,
       ) +
       renderCode(code) +
       paragraph(`${ignoreNote} Votre mot de passe actuel reste inchangé.`),
@@ -51,23 +52,30 @@ const passwordReset = ({ fullName, code }) => ({
   text: `${greeting(fullName)}\n\nCode de réinitialisation : ${code}\nValable ${ttlMinutes} minutes.\n\n${ignoreNote} Votre mot de passe actuel reste inchangé.`,
 });
 
-const accountAlreadyExists = ({ fullName }) => ({
-  subject: `Vous avez déjà un compte ${brand.name}`,
-  html: renderLayout({
-    preheader: "Une inscription a été tentée avec votre adresse",
-    bodyHtml:
-      paragraph(escapeHtml(greeting(fullName))) +
-      paragraph(
-        "Une inscription a été tentée avec cette adresse e-mail, mais un compte existe déjà.",
-      ) +
-      renderButton("Se connecter", `${brand.appUrl}/login`) +
-      paragraph(
-        `Mot de passe oublié ? Utilisez « Mot de passe oublié » sur la page de connexion. ${ignoreNote}`,
-      ),
-  }),
-  text: `${greeting(fullName)}\n\nUne inscription a été tentée avec votre adresse, mais un compte existe déjà.\nConnexion : ${brand.appUrl}/login\n\n${ignoreNote}`,
-});
+const accountAlreadyExists = ({ fullName }) => {
+  const loginUrl = `${brand.appUrl.replace(/\/$/, "")}/login`;
 
+  return {
+    subject: `Connexion à votre compte ${brand.name}`,
+    html: renderLayout({
+      preheader: "Un compte existe déjà avec cette adresse e-mail",
+      bodyHtml:
+        paragraph(escapeHtml(greeting(fullName))) +
+        paragraph(
+          "Un compte existe déjà avec cette adresse e-mail. Connectez-vous pour accéder à votre compte.",
+        ) +
+        renderButton("Se connecter", loginUrl) +
+        paragraph(
+          "Si vous ne reconnaissez pas cette activité, réinitialisez votre mot de passe.",
+        ),
+    }),
+    text: `${greeting(fullName)}\n\nUn compte existe déjà avec cette adresse e-mail. Connectez-vous ici : ${loginUrl}\n\nSi vous ne reconnaissez pas cette activité, réinitialisez votre mot de passe.`,
+  };
+};
+
+
+// Confirmation de changement de mot de passe. 
+// une fois mot de passe est changé, deconnexion avec tout autre appareil connecté au compte
 const passwordChanged = ({ fullName }) => ({
   subject: `Votre mot de passe ${brand.name} a été modifié`,
   html: renderLayout({
@@ -75,11 +83,9 @@ const passwordChanged = ({ fullName }) => ({
     bodyHtml:
       paragraph(escapeHtml(greeting(fullName))) +
       paragraph(
-        "Votre mot de passe vient d'être modifié et vos autres appareils ont été déconnectés.",
-      ) +
-      paragraph(
-        `Si ce n'est pas vous, réinitialisez-le immédiatement et contactez ${escapeHtml(brand.supportEmail)}.`,
-      ),
+        "Votre mot de passe vient d'être modifié",
+      ) + 
+      paragraph("Pour des raisons de securite votre compte a été deconnecté de tout les autres appareils.")
   }),
   text: `${greeting(fullName)}\n\nVotre mot de passe vient d'être modifié et vos appareils ont été déconnectés.\nSi ce n'est pas vous, réinitialisez-le immédiatement et contactez ${brand.supportEmail}.`,
 });
@@ -107,6 +113,7 @@ const newDeviceLogin = ({ fullName, userAgent, ipAddress, at }) => {
   };
 };
 
+// Code de changement 
 const emailChangeCode = ({ fullName, code }) => ({
   subject: `Confirmez votre nouvelle adresse e-mail ${brand.name}`,
   html: renderLayout({

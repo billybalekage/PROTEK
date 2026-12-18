@@ -29,13 +29,7 @@ const evaluatePassword = (password, context = {}) => {
   if (password.length < cfg.minLength) {
     add('TOO_SHORT', `Le mot de passe doit contenir au moins ${cfg.minLength} caractères.`);
   }
-  // bcrypt tronque silencieusement au-delà de 72 octets : on refuse explicitement.
-  if (Buffer.byteLength(password, 'utf8') > cfg.maxLength) {
-    add('TOO_LONG', `Le mot de passe ne doit pas dépasser ${cfg.maxLength} octets.`);
-  }
-  if (!/\p{L}/u.test(password)) {
-    add('NO_LETTER', 'Le mot de passe doit contenir au moins une lettre.');
-  }
+  
   if (!/\d/.test(password)) {
     add('NO_DIGIT', 'Le mot de passe doit contenir au moins un chiffre.');
   }
@@ -50,13 +44,6 @@ const evaluatePassword = (password, context = {}) => {
     add('CONTAINS_EMAIL', "Le mot de passe ne doit pas contenir votre adresse e-mail.");
   }
 
-  const nameTokens = (context.fullName || '')
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((t) => t.length >= 4);
-  if (nameTokens.some((t) => lower.includes(t))) {
-    add('CONTAINS_NAME', 'Le mot de passe ne doit pas contenir votre nom.');
-  }
 
   return violations;
 };

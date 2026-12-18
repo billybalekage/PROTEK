@@ -1,5 +1,3 @@
-"use strict";
-
 const { lockout: config } = require("../../../config/auth.config");
 
 const isLocked = (user, now) =>

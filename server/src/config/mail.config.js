@@ -33,12 +33,12 @@ module.exports = Object.freeze({
     supportEmail: process.env.SUPPORT_EMAIL || "",
     logoUrl,
     colors: Object.freeze({
-      primary: "#0F172A",
-      primaryText: "#FFFFFF",
-      background: "#F4F5F7",
-      card: "#FFFFFF",
-      text: "#1F2933",
-      muted: "#6B7280",
+      primary: "#0E0E10",
+      primaryText: "#F2F2F5",
+      background: "#F2F2F5",
+      card: "#F2F2F5",
+      text: "#0E0E10",
+      muted: "#63636E",
     }),
   }),
 }); 

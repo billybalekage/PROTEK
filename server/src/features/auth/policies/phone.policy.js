@@ -1,5 +1,3 @@
-
-
 const DEFAULT_COUNTRY_CODE = '243'; // RDC
 
 const normalizePhone = (raw) => {

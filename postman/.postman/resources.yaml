@@ -1,0 +1,7 @@
+# Use this workspace to collaborate
+workspace:
+  id: 30082c89-5b9e-4699-99a9-befe7bf213dc
+
+localResources:
+  collections:
+    - ../PROTEK.postman_collection.json

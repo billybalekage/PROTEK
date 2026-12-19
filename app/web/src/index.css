@@ -70,6 +70,41 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Animations PROTEK : utilisables avec animate-draw-line, animate-energy-flow, animate-float */
+@theme {
+  --animate-draw-line: draw-line 0.8s ease-out both;
+  --animate-energy-flow: energy-flow 2.4s linear infinite both;
+  --animate-float: float 5s ease-in-out infinite;
+
+  @keyframes draw-line {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes energy-flow {
+    from {
+      stroke-dashoffset: 0;
+    }
+    to {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-6px);
+    }
+  }
+}
+
 :root {
   --pk-900: oklch(0.165 0.004 285.9); /* #0E0E10 Noir Encre */
   --pk-800: oklch(0.258 0.007 285.9); /* #232327 Graphite */

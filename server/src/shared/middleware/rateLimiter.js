@@ -1,7 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
-const rateLimit = require("express-rate-limit");
+const { ipKeyGenerator, rateLimit } = require("express-rate-limit");
 const { RateLimitError } = require("../errors/http.errors");
 
 const normalizedEmail = (req) =>
@@ -9,7 +9,8 @@ const normalizedEmail = (req) =>
     .trim()
     .toLowerCase();
 
-const keyByIp = (req) => req.ip || req.socket?.remoteAddress || "unknown";
+const keyByIp = (req) =>
+  ipKeyGenerator(req.ip || req.socket?.remoteAddress || "unknown");
 const keyByIpAndEmail = (req) =>
   `${keyByIp(req)}:${crypto
     .createHash("sha256")

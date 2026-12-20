@@ -71,13 +71,19 @@
 }
 
 /* Animations PROTEK : utilisables avec animate-draw-line, animate-energy-flow, animate-float */
+/* Animations PROTEK : animate-draw-line, animate-energy-flow, animate-float, animate-node-glow, animate-hub-glow */
 @theme {
-  --animate-draw-line: draw-line 0.8s ease-out both;
-  --animate-energy-flow: energy-flow 2.4s linear infinite both;
-  --animate-float: float 5s ease-in-out infinite;
-  --animate-shimmer:shimmer 1.2s infinite;
+    --animate-draw-line: draw-line 0.5s ease-out both;
+  --animate-energy-flow: energy-flow var(--energy-duration) linear infinite both;
+  --animate-float: float 3.5s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.2s infinite;
+  --animate-node-glow: node-glow var(--energy-duration) ease-out infinite both;
+  --animate-hub-glow: hub-glow 2s ease-in-out infinite;
+
   @keyframes shimmer {
-    100% {transform : translateX(100%)}
+    100% {
+      transform: translateX(100%);
+    }
   }
 
   @keyframes draw-line {
@@ -107,17 +113,52 @@
       transform: translateY(-6px);
     }
   }
+
+  /* L'icône « s'allume » au départ de l'impulsion puis s'éteint doucement */
+  @keyframes node-glow {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+      background-color: color-mix(in oklab, var(--node-color) 15%, transparent);
+    }
+    6% {
+      box-shadow:
+        0 0 12px 2px color-mix(in oklab, var(--node-color) 70%, transparent),
+        0 0 28px 6px color-mix(in oklab, var(--node-color) 35%, transparent);
+      background-color: color-mix(in oklab, var(--node-color) 35%, transparent);
+    }
+    35% {
+      box-shadow: 0 0 0 0 transparent;
+      background-color: color-mix(in oklab, var(--node-color) 15%, transparent);
+    }
+  }
+
+  /* Halo du logo central qui respire */
+  @keyframes hub-glow {
+    0%,
+    100% {
+      opacity: 0.25;
+      transform: scale(0.9);
+    }
+    50% {
+      opacity: 0.6;
+      transform: scale(1.1);
+    }
+  }
 }
 
 :root {
-  --pk-900: oklch(0.165 0.004 285.9); /* #0E0E10 Noir Encre */
-  --pk-800: oklch(0.258 0.007 285.9); /* #232327 Graphite */
-  --pk-700: oklch(0.367 0.012 285.8); /* #3E3E45 Ardoise */
-  --pk-600: oklch(0.504 0.017 285.8); /* #63636E Acier */
-  --pk-400: oklch(0.690 0.017 285.9); /* #9A9AA6 Brume */
-  --pk-200: oklch(0.839 0.012 286.1); /* #C9C9D2 Argent */
-  --pk-100: oklch(0.921 0.008 286.2); /* #E4E4EA dérivé (entre Neige et Argent) */
-  --pk-50: oklch(0.962 0.004 286.3); /* #F2F2F5 Neige */
+
+   --energy-duration: 1.4s; /* vitesse du flux : plus petit = plus rapide (avant : 2.4s) */
+   
+   --pk-900: oklch(0.165 0.004 285.9); /* #0E0E10 Noir Encre */
+   --pk-800: oklch(0.258 0.007 285.9); /* #232327 Graphite */
+   --pk-700: oklch(0.367 0.012 285.8); /* #3E3E45 Ardoise */
+   --pk-600: oklch(0.504 0.017 285.8); /* #63636E Acier */
+   --pk-400: oklch(0.690 0.017 285.9); /* #9A9AA6 Brume */
+   --pk-200: oklch(0.839 0.012 286.1); /* #C9C9D2 Argent */
+   --pk-100: oklch(0.921 0.008 286.2); /* #E4E4EA dérivé (entre Neige et Argent) */
+   --pk-50: oklch(0.962 0.004 286.3); /* #F2F2F5 Neige */
 
   /* — Tokens sémantiques (mode clair) — */
   --background: var(--pk-50); /* #F2F2F5 — fond principal clair */

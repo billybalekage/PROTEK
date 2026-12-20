@@ -1,1 +1,122 @@
-// Appels des requetes http de l'authentification
+import { http } from "@/lib/http"
+import { clearAccessToken, setAccessToken } from "@/lib/store"
+
+const request = async (method, url, data) => {
+  const response = await http.request({ method, url, data })
+  const result = response.data?.data
+
+  if (result?.accessToken) {
+    setAccessToken(result.accessToken, result.accessTokenExpiresAt)
+  }
+
+  return result
+}
+
+export const signup = (data) => request("post", "/auth/signup", data)
+
+export const verifyEmail = (data) =>
+  request("post", "/auth/verify-email", data)
+
+export const resendCode = (data) =>
+  request("post", "/auth/resend-code", data)
+
+export const login = (data) => request("post", "/auth/login", data)
+
+export const loginWithGoogle = (data) =>
+  request("post", "/auth/google", data)
+
+export const verifyTwoFactor = (data) =>
+  request("post", "/auth/2fa/verify", data)
+
+export const resendTwoFactor = (data) =>
+  request("post", "/auth/2fa/resend", data)
+
+export const getPasskeyAuthenticationOptions = () =>
+  request("post", "/auth/passkeys/authentication/options")
+
+export const verifyPasskeyAuthentication = (data) =>
+  request("post", "/auth/passkeys/authentication/verify", data)
+
+export const refresh = () => request("post", "/auth/refresh", {})
+
+export const logout = async (data = {}) => {
+  try {
+    return await request("post", "/auth/logout", data)
+  } finally {
+    clearAccessToken()
+  }
+}
+
+export const forgotPassword = (data) =>
+  request("post", "/auth/forgot-password", data)
+
+export const resetPassword = (data) =>
+  request("post", "/auth/reset-password", data)
+
+export const getMe = () => request("get", "/auth/me")
+
+export const enableTwoFactor = (data) =>
+  request("post", "/auth/2fa/enable", data)
+
+export const verifyTwoFactorEnrollment = (data) =>
+  request("post", "/auth/2fa/enable/verify", data)
+
+export const requestDisableTwoFactor = (data) =>
+  request("post", "/auth/2fa/disable/request", data)
+
+export const disableTwoFactor = (data) =>
+  request("post", "/auth/2fa/disable", data)
+
+export const getPasskeyRegistrationOptions = () =>
+  request("post", "/auth/passkeys/registration/options")
+
+export const verifyPasskeyRegistration = (data) =>
+  request("post", "/auth/passkeys/registration/verify", data)
+
+export const changePassword = (data) =>
+  request("post", "/auth/change-password", data)
+
+export const requestEmailChange = (data) =>
+  request("post", "/auth/email-change", data)
+
+export const confirmEmailChange = (data) =>
+  request("post", "/auth/email-change/confirm", data)
+
+export const listSessions = () => request("get", "/auth/sessions")
+
+export const revokeOtherSessions = () =>
+  request("post", "/auth/sessions/revoke-others")
+
+export const revokeSession = (sessionId) =>
+  request("delete", `/auth/sessions/${sessionId}`)
+
+export const authApi = {
+  signup,
+  verifyEmail,
+  resendCode,
+  login,
+  loginWithGoogle,
+  verifyTwoFactor,
+  resendTwoFactor,
+  getPasskeyAuthenticationOptions,
+  verifyPasskeyAuthentication,
+  refresh,
+  logout,
+  forgotPassword,
+  resetPassword,
+  getMe,
+  enableTwoFactor,
+  verifyTwoFactorEnrollment,
+  requestDisableTwoFactor,
+  disableTwoFactor,
+  getPasskeyRegistrationOptions,
+  verifyPasskeyRegistration,
+  changePassword,
+  requestEmailChange,
+  confirmEmailChange,
+  listSessions,
+  revokeOtherSessions,
+  revokeSession,
+}
+
+export default authApi

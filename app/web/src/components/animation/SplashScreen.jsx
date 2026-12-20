@@ -1,15 +1,6 @@
 import { useEffect, useState } from "react";
 import "@fontsource/orbitron/900.css"; // npm i @fontsource/orbitron
 
-/**
- * Écran de lancement animé du logo PROTEK (SVG inline + police Orbitron).
- *
- * Props :
- *  - children : l'écran qui apparaît derrière (accueil, fil…)
- *  - brand    : (optionnel) texte en bas du splash
- *  - dark     : true = fond noir / logo blanc · false (défaut) = fond blanc / logo noir
- *  - onDone   : (optionnel) appelé à la fin de l'animation
- */
 
 const U = 0.19; // échelle du logo : 1 unité du SVG d'origine = 0,19 px
 

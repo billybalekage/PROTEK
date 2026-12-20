@@ -1,10 +1,9 @@
-import LoginPages from "./features/auth/pages/LoginPages";
+import { RouterProvider } from "react-router"
 
+import { router } from "./app/route"
 
 function App() {
-  return (
-    <LoginPages/>
-  );
+  return <RouterProvider router={router} />
 }
 
-export default App;
+export default App

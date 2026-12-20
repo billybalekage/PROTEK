@@ -1,19 +1,29 @@
 import { z } from "zod"
 
+// Doit rester identique au backend : server/src/config/auth.js → password.minLength
+export const PASSWORD_MIN_LENGTH = 10
+
+const email = z
+  .string()
+  .trim()
+  .min(1, "Entrez votre adresse e-mail")
+  .max(254, "Adresse e-mail trop longue")
+  .pipe(z.email("Adresse e-mail invalide"))
+
 export const loginSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, "Entrez votre adresse e-mail")
-    .pipe(z.email("Adresse e-mail invalide")),
-  password: z.string().min(1, "Entrez votre mot de passe"),
-  remember: z.boolean(),
+  email,
+  password: z.string().min(1, "Entrez votre mot de passe").max(128, "Mot de passe trop long"),
 })
 
-// Règles du mot de passe : partagées entre le schéma et la liste affichée sous le champ
+// Règles affichées sous le champ ET utilisées par le schéma.
+// Les autres règles du backend (mot de passe trop courant, contient l'e-mail)
+// sont vérifiées par le serveur et affichées sous le champ en cas de refus.
 export const passwordRules = [
-  { id: "length", label: "8 caractères minimum", test: (v) => v.length >= 8 },
-  { id: "letter", label: "Au moins une lettre", test: (v) => /[a-zA-Z]/.test(v) },
+  {
+    id: "length",
+    label: `${PASSWORD_MIN_LENGTH} caractères minimum`,
+    test: (v) => v.length >= PASSWORD_MIN_LENGTH,
+  },
   { id: "number", label: "Au moins un chiffre", test: (v) => /\d/.test(v) },
 ]
 
@@ -22,15 +32,17 @@ export const registerSchema = z.object({
     .string()
     .trim()
     .min(2, "Entrez votre nom complet")
-    .max(80, "80 caractères maximum"),
-  email: z
+    .max(100, "100 caractères maximum")
+    .regex(/^[\p{L}\p{M}'. -]+$/u, "Lettres, espaces, apostrophes et tirets uniquement"),
+  email,
+  phone: z
     .string()
     .trim()
-    .min(1, "Entrez votre adresse e-mail")
-    .pipe(z.email("Adresse e-mail invalide")),
-  company: z.string().trim().max(100, "100 caractères maximum").optional(),
+    .min(1, "Entrez votre numéro de téléphone")
+    .regex(/^\+?[\d\s().-]{8,20}$/, "Numéro invalide (ex : 081 234 5678 ou +243 81 234 5678)"),
   password: z
     .string()
+    .max(72, "72 caractères maximum")
     .refine(
       (v) => passwordRules.every((rule) => rule.test(v)),
       "Le mot de passe ne respecte pas toutes les règles"

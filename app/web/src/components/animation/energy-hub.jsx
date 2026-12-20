@@ -99,7 +99,7 @@ export function EnergyHub({ nodes, center, className, stagger = 0.35 }) {
         const Icon = node.icon
         const lineDelay = 0.4 + i * stagger
         const nodeDelay = lineDelay + 0.6
-        const pulseDelay = lineDelay + 1.2 + i * 0.4
+        const pulseDelay = lineDelay + 0.7 + i * 0.25
 
         return (
           <div

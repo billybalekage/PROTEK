@@ -1,12 +1,11 @@
 import { useState } from "react"
-import { Controller, useForm } from "react-hook-form"
+import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link } from "react-router"
 import { AlertCircle, Eye, EyeOff, KeyRound, Lock, Mail } from "lucide-react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
   FieldDescription,
@@ -23,6 +22,7 @@ import {
 } from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
 import { loginSchema } from "@/features/auth/schemas/auth.schemas"
+import { applyFieldErrors, getApiError } from "@/lib/api-error"
 
 function GoogleIcon() {
   return (
@@ -41,25 +41,28 @@ export function LoginForm({ onLogin, onGoogle, onPasskey }) {
 
   const {
     register,
-    control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "", remember: false },
+    defaultValues: { email: "", password: "" },
   })
 
   async function onSubmit(values) {
     try {
       await onLogin?.(values)
     } catch (err) {
-      // Message volontairement vague : on ne dit pas si c'est l'e-mail ou le mot de passe
-      setError("root", {
-        message:
-          err?.response?.data?.message ??
-          "E-mail ou mot de passe incorrect. Vérifiez vos informations et réessayez.",
-      })
+      const { code, message, details } = getApiError(err)
+
+      if (
+        code === "VALIDATION_ERROR" &&
+        applyFieldErrors(details, setError, ["email", "password"])
+      ) {
+        return
+      }
+
+      setError("root", { message })
     }
   }
 
@@ -151,25 +154,6 @@ export function LoginForm({ onLogin, onGoogle, onPasskey }) {
             )}
             <FieldError errors={[errors.password]} />
           </Field>
-
-          {/* Se souvenir de moi */}
-          <Controller
-            name="remember"
-            control={control}
-            render={({ field }) => (
-              <Field orientation="horizontal">
-                <Checkbox
-                  id="remember"
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  disabled={isSubmitting}
-                />
-                <FieldLabel htmlFor="remember" className="font-normal">
-                  Rester connecté sur cet appareil
-                </FieldLabel>
-              </Field>
-            )}
-          />
 
           <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? (

@@ -2,13 +2,26 @@ import { useState } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link } from "react-router"
-import { AlertCircle, Building2, Check, Circle, Eye, EyeOff, Lock, Mail, User } from "lucide-react"
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Circle,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  Phone,
+  User,
+} from "lucide-react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -23,6 +36,11 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import { passwordRules, registerSchema } from "@/features/auth/schemas/auth.schemas"
+import { applyFieldErrors, getApiError } from "@/lib/api-error"
+
+// Champs de chaque étape : sert à valider l'étape 1 avant de passer à la suivante
+const STEP_1_FIELDS = ["fullName", "phone"]
+const STEP_2_FIELDS = ["email", "password", "terms"]
 
 function GoogleIcon() {
   return (
@@ -36,6 +54,7 @@ function GoogleIcon() {
 }
 
 export function RegisterForm({ onRegister, onGoogle }) {
+  const [step, setStep] = useState(1)
   const [showPassword, setShowPassword] = useState(false)
 
   const {
@@ -43,29 +62,38 @@ export function RegisterForm({ onRegister, onGoogle }) {
     control,
     handleSubmit,
     setError,
+    trigger,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(registerSchema),
-    defaultValues: { fullName: "", email: "", company: "", password: "", terms: false },
+    defaultValues: { fullName: "", email: "", phone: "", password: "", terms: false },
   })
 
   // Valeur du mot de passe en direct, pour cocher les règles pendant la saisie
   const password = useWatch({ control, name: "password" })
 
+  // Étape 1 → 2 : on ne valide QUE le nom et le téléphone
+  async function goToStep2(e) {
+    e.preventDefault()
+    const valid = await trigger(STEP_1_FIELDS)
+    if (valid) setStep(2)
+  }
+
   async function onSubmit(values) {
     try {
       await onRegister?.(values)
     } catch (err) {
-      // 409 = e-mail déjà utilisé : on affiche l'erreur sous le bon champ
-      if (err?.response?.status === 409) {
-        setError("email", { message: "Un compte existe déjà avec cette adresse e-mail" })
+      const { code, message, details } = getApiError(err)
+
+      if (
+        code === "VALIDATION_ERROR" &&
+        applyFieldErrors(details, setError, [...STEP_1_FIELDS, ...STEP_2_FIELDS])
+      ) {
+        // Si le serveur refuse le nom ou le téléphone, on revient à l'étape 1 pour le montrer
+        if (details.some((d) => STEP_1_FIELDS.includes(d.field))) setStep(1)
         return
       }
-      setError("root", {
-        message:
-          err?.response?.data?.message ??
-          "Impossible de créer le compte pour le moment. Réessayez dans un instant.",
-      })
+      setError("root", { message })
     }
   }
 
@@ -74,11 +102,30 @@ export function RegisterForm({ onRegister, onGoogle }) {
       <div className="flex flex-col gap-1.5 text-center">
         <h1 className="text-2xl font-bold tracking-tight">Créer un compte</h1>
         <p className="text-sm text-muted-foreground">
-          Dimensionnez vos protections électriques en quelques minutes.
+          {step === 1
+            ? "Commençons par vous connaître."
+            : "Plus qu'une étape : vos identifiants de connexion."}
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      {/* Indicateur d'étape */}
+      <div className="flex flex-col gap-2">
+        <div className="flex gap-2" aria-hidden="true">
+          <span className="h-1 flex-1 rounded-full bg-primary" />
+          <span
+            className={cn(
+              "h-1 flex-1 rounded-full transition-colors duration-300",
+              step === 2 ? "bg-primary" : "bg-border"
+            )}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          Étape {step} sur 2
+        </p>
+      </div>
+
+      {/* Entrée à l'étape 1 = « Continuer », à l'étape 2 = « Créer mon compte » */}
+      <form onSubmit={step === 1 ? goToStep2 : handleSubmit(onSubmit)} noValidate>
         <FieldGroup className="gap-5">
           {errors.root && (
             <Alert variant="destructive">
@@ -87,162 +134,200 @@ export function RegisterForm({ onRegister, onGoogle }) {
             </Alert>
           )}
 
-          {/* Nom complet */}
-          <Field data-invalid={!!errors.fullName}>
-            <FieldLabel htmlFor="fullName">Nom complet</FieldLabel>
-            <InputGroup className="h-10">
-              <InputGroupAddon>
-                <User />
-              </InputGroupAddon>
-              <InputGroupInput
-                id="fullName"
-                autoComplete="name"
-                autoFocus
-                placeholder="Jean Mukendi"
-                aria-invalid={!!errors.fullName}
-                disabled={isSubmitting}
-                {...register("fullName")}
-              />
-            </InputGroup>
-            <FieldError errors={[errors.fullName]} />
-          </Field>
-
-          {/* E-mail */}
-          <Field data-invalid={!!errors.email}>
-            <FieldLabel htmlFor="email">Adresse e-mail</FieldLabel>
-            <InputGroup className="h-10">
-              <InputGroupAddon>
-                <Mail />
-              </InputGroupAddon>
-              <InputGroupInput
-                id="email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                placeholder="nom@entreprise.com"
-                aria-invalid={!!errors.email}
-                disabled={isSubmitting}
-                {...register("email")}
-              />
-            </InputGroup>
-            <FieldError errors={[errors.email]} />
-          </Field>
-
-          {/* Entreprise (facultatif) */}
-          <Field data-invalid={!!errors.company}>
-            <FieldLabel htmlFor="company">
-              Entreprise <span className="font-normal text-muted-foreground">(facultatif)</span>
-            </FieldLabel>
-            <InputGroup className="h-10">
-              <InputGroupAddon>
-                <Building2 />
-              </InputGroupAddon>
-              <InputGroupInput
-                id="company"
-                autoComplete="organization"
-                placeholder="Bureau d'études, installateur…"
-                aria-invalid={!!errors.company}
-                disabled={isSubmitting}
-                {...register("company")}
-              />
-            </InputGroup>
-            <FieldError errors={[errors.company]} />
-          </Field>
-
-          {/* Mot de passe + règles en direct */}
-          <Field data-invalid={!!errors.password}>
-            <FieldLabel htmlFor="password">Mot de passe</FieldLabel>
-            <InputGroup className="h-10">
-              <InputGroupAddon>
-                <Lock />
-              </InputGroupAddon>
-              <InputGroupInput
-                id="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                placeholder="••••••••"
-                aria-invalid={!!errors.password}
-                aria-describedby="password-rules"
-                disabled={isSubmitting}
-                {...register("password")}
-              />
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-                  aria-pressed={showPassword}
-                  onClick={() => setShowPassword((v) => !v)}
-                >
-                  {showPassword ? <EyeOff /> : <Eye />}
-                </InputGroupButton>
-              </InputGroupAddon>
-            </InputGroup>
-
-            <ul id="password-rules" className="flex flex-col gap-1 text-sm">
-              {passwordRules.map((rule) => {
-                const ok = rule.test(password ?? "")
-                return (
-                  <li
-                    key={rule.id}
-                    className={cn(
-                      "flex items-center gap-2 transition-colors",
-                      ok ? "text-foreground" : "text-muted-foreground"
-                    )}
-                  >
-                    {ok ? (
-                      <Check className="size-3.5 text-success-subtle-foreground dark:text-success" />
-                    ) : (
-                      <Circle className="size-3.5" />
-                    )}
-                    {rule.label}
-                  </li>
-                )
-              })}
-            </ul>
-          </Field>
-
-          {/* Conditions d'utilisation */}
-          <Controller
-            name="terms"
-            control={control}
-            render={({ field }) => (
-              <Field orientation="horizontal" data-invalid={!!errors.terms} className="flex-wrap">
-                <Checkbox
-                  id="terms"
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  aria-invalid={!!errors.terms}
-                  disabled={isSubmitting}
-                />
-                <FieldLabel htmlFor="terms" className="inline font-normal">
-                  J'accepte les{" "}
-                  <Link to="/conditions" className="font-medium underline underline-offset-4">
-                    conditions d'utilisation
-                  </Link>{" "}
-                  et la{" "}
-                  <Link to="/confidentialite" className="font-medium underline underline-offset-4">
-                    politique de confidentialité
-                  </Link>
-                </FieldLabel>
-                <FieldError errors={[errors.terms]} className="basis-full" />
+          {step === 1 ? (
+            <div
+              key="step-1"
+              className="flex flex-col gap-5 animate-in duration-300 fade-in slide-in-from-left-4 motion-reduce:animate-none"
+            >
+              {/* Nom complet */}
+              <Field data-invalid={!!errors.fullName}>
+                <FieldLabel htmlFor="fullName">Nom complet</FieldLabel>
+                <InputGroup className="h-10">
+                  <InputGroupAddon>
+                    <User />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id="fullName"
+                    autoComplete="name"
+                    autoFocus
+                    placeholder="Jean Mukendi"
+                    aria-invalid={!!errors.fullName}
+                    {...register("fullName")}
+                  />
+                </InputGroup>
+                <FieldError errors={[errors.fullName]} />
               </Field>
-            )}
-          />
 
-          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? (
-              <>
-                <Spinner />
-                Création du compte…
-              </>
-            ) : (
-              "Créer mon compte"
-            )}
-          </Button>
+              {/* Téléphone */}
+              <Field data-invalid={!!errors.phone}>
+                <FieldLabel htmlFor="phone">Téléphone</FieldLabel>
+                <InputGroup className="h-10">
+                  <InputGroupAddon>
+                    <Phone />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder="081 234 5678"
+                    aria-invalid={!!errors.phone}
+                    {...register("phone")}
+                  />
+                </InputGroup>
+                <FieldDescription>Numéro RDC ou international (+243, +250…)</FieldDescription>
+                <FieldError errors={[errors.phone]} />
+              </Field>
 
+              <Button type="submit" size="lg" className="w-full">
+                Continuer
+                <ArrowRight data-icon="inline-end" />
+              </Button>
+            </div>
+          ) : (
+            <div
+              key="step-2"
+              className="flex flex-col gap-5 animate-in duration-300 fade-in slide-in-from-right-4 motion-reduce:animate-none"
+            >
+              {/* E-mail */}
+              <Field data-invalid={!!errors.email}>
+                <FieldLabel htmlFor="email">Adresse e-mail</FieldLabel>
+                <InputGroup className="h-10">
+                  <InputGroupAddon>
+                    <Mail />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id="email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    autoFocus
+                    placeholder="nom@entreprise.com"
+                    aria-invalid={!!errors.email}
+                    disabled={isSubmitting}
+                    {...register("email")}
+                  />
+                </InputGroup>
+                <FieldError errors={[errors.email]} />
+              </Field>
+
+              {/* Mot de passe + règles en direct */}
+              <Field data-invalid={!!errors.password}>
+                <FieldLabel htmlFor="password">Mot de passe</FieldLabel>
+                <InputGroup className="h-10">
+                  <InputGroupAddon>
+                    <Lock />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder="••••••••••"
+                    aria-invalid={!!errors.password}
+                    aria-describedby="password-rules"
+                    disabled={isSubmitting}
+                    {...register("password")}
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
+                      aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((v) => !v)}
+                    >
+                      {showPassword ? <EyeOff /> : <Eye />}
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                </InputGroup>
+
+                <ul id="password-rules" className="flex flex-col gap-1 text-sm">
+                  {passwordRules.map((rule) => {
+                    const ok = rule.test(password ?? "")
+                    return (
+                      <li
+                        key={rule.id}
+                        className={cn(
+                          "flex items-center gap-2 transition-colors",
+                          ok ? "text-foreground" : "text-muted-foreground"
+                        )}
+                      >
+                        {ok ? (
+                          <Check className="size-3.5 text-success-subtle-foreground dark:text-success" />
+                        ) : (
+                          <Circle className="size-3.5" />
+                        )}
+                        {rule.label}
+                      </li>
+                    )
+                  })}
+                </ul>
+                <FieldError errors={[errors.password]} />
+              </Field>
+
+              {/* Conditions d'utilisation */}
+              <Controller
+                name="terms"
+                control={control}
+                render={({ field }) => (
+                  <Field orientation="horizontal" data-invalid={!!errors.terms} className="flex-wrap">
+                    <Checkbox
+                      id="terms"
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      aria-invalid={!!errors.terms}
+                      disabled={isSubmitting}
+                    />
+                    <FieldLabel htmlFor="terms" className="inline font-normal">
+                      J'accepte les{" "}
+                      <Link to="/conditions" className="font-medium underline underline-offset-4">
+                        conditions d'utilisation
+                      </Link>{" "}
+                      et la{" "}
+                      <Link to="/confidentialite" className="font-medium underline underline-offset-4">
+                        politique de confidentialité
+                      </Link>
+                    </FieldLabel>
+                    <FieldError errors={[errors.terms]} className="basis-full" />
+                  </Field>
+                )}
+              />
+
+              <div className="flex gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  disabled={isSubmitting}
+                  onClick={() => setStep(1)}
+                >
+                  <ArrowLeft data-icon="inline-start" />
+                  Retour
+                </Button>
+                <Button type="submit" size="lg" className="flex-1" disabled={isSubmitting}>
+                  {isSubmitting ? (
+                    <>
+                      <Spinner />
+                      Création…
+                    </>
+                  ) : (
+                    "Créer mon compte"
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Présent aux deux étapes */}
           <FieldSeparator>ou</FieldSeparator>
 
-          <Button type="button" variant="outline" size="lg" className="w-full" disabled={isSubmitting} onClick={onGoogle}>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="w-full"
+            disabled={isSubmitting}
+            onClick={onGoogle}
+          >
             <GoogleIcon />
             S'inscrire avec Google
           </Button>

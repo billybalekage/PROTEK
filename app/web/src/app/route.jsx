@@ -1,5 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router"
 
+import { AppLayout } from "@/components/layout/app-layout"
+import { PlaceholderPage } from "@/components/layout/placeholder-page"
 import AcceptInvitationPage from "@/features/auth/pages/AcceptInvitationPage"
 import ForgetPasswordPage from "@/features/auth/pages/ForgetPasswordPage"
 import LoginPages from "@/features/auth/pages/LoginPages"
@@ -8,58 +10,43 @@ import ResetPasswordPage from "@/features/auth/pages/ResetPasswordPage"
 import SessionsPage from "@/features/auth/pages/SessionsPage"
 import TwoFactorPage from "@/features/auth/pages/TwoFactorPage"
 import VerifyEmailPage from "@/features/auth/pages/VerifyEmailPage"
+import ProjectsPage from "@/features/projects/pages/ProjectsPage"
 
 export const router = createBrowserRouter([
   {
     path: "/",
-    element: <Navigate to="/login" replace />,
+    element: <Navigate to="/projects" replace />,
   },
+
+  // --- Pages publiques (authentification) ---
+  { path: "/login", element: <LoginPages /> },
+  { path: "/register", element: <RegisterPages /> },
+  { path: "/forgot-password", element: <ForgetPasswordPage /> },
+  { path: "/reset-password", element: <ResetPasswordPage /> },
+  { path: "/reset-password/:token", element: <ResetPasswordPage /> },
+  { path: "/verify-email", element: <VerifyEmailPage /> },
+  { path: "/verify-email/:token", element: <VerifyEmailPage /> },
+  { path: "/accept-invitation", element: <AcceptInvitationPage /> },
+  { path: "/accept-invitation/:token", element: <AcceptInvitationPage /> },
+  { path: "/two-factor", element: <TwoFactorPage /> },
+
+  // --- Application (navbar + sidebar) ---
+  // TODO : entourer AppLayout de <ProtectedRoute> quand l'auth sera branchée
   {
-    path: "/login",
-    element: <LoginPages />,
+    element: <AppLayout />,
+    children: [
+      { path: "/projects", element: <ProjectsPage /> },
+      { path: "/projects/new", element: <PlaceholderPage title="Nouveau projet" /> },
+      { path: "/projects/:projectId", element: <PlaceholderPage title="Projet" /> },
+      { path: "/catalog", element: <PlaceholderPage title="Catalogue de composants" /> },
+      { path: "/organization/members", element: <PlaceholderPage title="Membres" /> },
+      { path: "/organization/activity", element: <PlaceholderPage title="Journal d'activité" /> },
+      { path: "/organization/settings", element: <PlaceholderPage title="Paramètres" /> },
+      { path: "/notifications", element: <PlaceholderPage title="Notifications" /> },
+      { path: "/account", element: <PlaceholderPage title="Mon compte" /> },
+      { path: "/sessions", element: <SessionsPage /> },
+    ],
   },
-  {
-    path: "/register",
-    element: <RegisterPages />,
-  },
-  {
-    path: "/forgot-password",
-    element: <ForgetPasswordPage />,
-  },
-  {
-    path: "/reset-password",
-    element: <ResetPasswordPage />,
-  },
-  {
-    path: "/reset-password/:token",
-    element: <ResetPasswordPage />,
-  },
-  {
-    path: "/verify-email",
-    element: <VerifyEmailPage />,
-  },
-  {
-    path: "/verify-email/:token",
-    element: <VerifyEmailPage />,
-  },
-  {
-    path: "/accept-invitation",
-    element: <AcceptInvitationPage />,
-  },
-  {
-    path: "/accept-invitation/:token",
-    element: <AcceptInvitationPage />,
-  },
-  {
-    path: "/two-factor",
-    element: <TwoFactorPage />,
-  },
-  {
-    path: "/sessions",
-    element: <SessionsPage />,
-  },
-  {
-    path: "*",
-    element: <Navigate to="/login" replace />,
-  },
+
+  { path: "*", element: <Navigate to="/projects" replace /> },
 ])

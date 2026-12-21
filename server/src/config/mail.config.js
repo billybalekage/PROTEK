@@ -26,7 +26,7 @@ if (logoUrl && (!logoUrl.startsWith("https://") || !/\.png(?:[?#]|$)/i.test(logo
 
 module.exports = Object.freeze({
   driver,
-  from: process.env.MAIL_FROM || "PROTEK <no-reply@protek.com>",
+  from: process.env.MAIL_FROM,
   smtp: Object.freeze({
     host: smtpHost,
     port: Number.parseInt(smtpPort, 10) || 587,

@@ -1,5 +1,6 @@
 import { http } from "@/lib/http"
 import { clearAccessToken, setAccessToken } from "@/lib/store"
+import { BrowserAuthError } from "@/lib/api-error"
 
 const request = async (method, url, data) => {
   const response = await http.request({ method, url, data })
@@ -36,6 +37,168 @@ export const getPasskeyAuthenticationOptions = () =>
 
 export const verifyPasskeyAuthentication = (data) =>
   request("post", "/auth/passkeys/authentication/verify", data)
+
+const base64urlToArrayBuffer = (value) => {
+  const padding = "=".repeat((4 - (value.length % 4)) % 4)
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/")
+  const binary = atob(base64)
+  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0))
+  return bytes.buffer
+}
+
+const arrayBufferToBase64url = (value) =>
+  btoa(String.fromCharCode(...new Uint8Array(value)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "")
+
+const prepareAuthenticationOptions = (options) => ({
+  ...options,
+  challenge: base64urlToArrayBuffer(options.challenge),
+  allowCredentials: options.allowCredentials?.map((credential) => ({
+    ...credential,
+    id: base64urlToArrayBuffer(credential.id),
+  })),
+})
+
+const prepareRegistrationOptions = (options) => ({
+  ...options,
+  challenge: base64urlToArrayBuffer(options.challenge),
+  user: {
+    ...options.user,
+    id: base64urlToArrayBuffer(options.user.id),
+  },
+  excludeCredentials: options.excludeCredentials?.map((credential) => ({
+    ...credential,
+    id: base64urlToArrayBuffer(credential.id),
+  })),
+})
+
+const serializeCredential = (credential) => ({
+  id: credential.id,
+  rawId: arrayBufferToBase64url(credential.rawId),
+  type: credential.type,
+  response: {
+    clientDataJSON: arrayBufferToBase64url(
+      credential.response.clientDataJSON,
+    ),
+    authenticatorData: arrayBufferToBase64url(
+      credential.response.authenticatorData,
+    ),
+    signature: arrayBufferToBase64url(credential.response.signature),
+    userHandle: credential.response.userHandle
+      ? arrayBufferToBase64url(credential.response.userHandle)
+      : undefined,
+  },
+})
+
+const serializeRegistrationCredential = (credential) => ({
+  id: credential.id,
+  rawId: arrayBufferToBase64url(credential.rawId),
+  type: credential.type,
+  response: {
+    attestationObject: arrayBufferToBase64url(
+      credential.response.attestationObject,
+    ),
+    clientDataJSON: arrayBufferToBase64url(
+      credential.response.clientDataJSON,
+    ),
+    transports: credential.response.getTransports?.() ?? [],
+  },
+})
+
+const browserError = (message, cause) =>
+  new BrowserAuthError(message, { cause })
+
+const assertExpectedIdentity = async ({ userId, sessionId }) => {
+  const result = await getMe()
+  if (
+    result?.user?.id !== userId ||
+    (sessionId && result?.sessionId !== sessionId)
+  ) {
+    throw browserError(
+      "La session a changé. Reconnectez-vous avant de continuer.",
+    )
+  }
+}
+
+export const authenticateWithPasskey = async () => {
+  if (!window.PublicKeyCredential || !navigator.credentials) {
+    throw browserError(
+      "Les clés d'accès ne sont pas prises en charge par ce navigateur.",
+    )
+  }
+
+  const { challengeId, options } =
+    await getPasskeyAuthenticationOptions()
+  let credential
+  try {
+    credential = await navigator.credentials.get({
+      publicKey: prepareAuthenticationOptions(options),
+    })
+  } catch (err) {
+    if (err instanceof BrowserAuthError) throw err
+    throw browserError(
+      err?.message || "Authentification par clé d'accès annulée.",
+      err,
+    )
+  }
+  if (!credential) {
+    throw browserError("Authentification par clé d'accès annulée.")
+  }
+
+  return verifyPasskeyAuthentication({
+    challengeId,
+    response: serializeCredential(credential),
+  })
+}
+
+export const registerPasskey = async ({
+  deviceName,
+  expectedUserId,
+  expectedSessionId,
+} = {}) => {
+  if (!window.PublicKeyCredential || !navigator.credentials) {
+    throw browserError(
+      "Les clés d'accès ne sont pas prises en charge par ce navigateur.",
+    )
+  }
+
+  await assertExpectedIdentity({
+    userId: expectedUserId,
+    sessionId: expectedSessionId,
+  })
+  const { challengeId, options } = await getPasskeyRegistrationOptions()
+  await assertExpectedIdentity({
+    userId: expectedUserId,
+    sessionId: expectedSessionId,
+  })
+  let credential
+  try {
+    credential = await navigator.credentials.create({
+      publicKey: prepareRegistrationOptions(options),
+    })
+  } catch (err) {
+    if (err instanceof BrowserAuthError) throw err
+    throw browserError(
+      err?.message || "Enregistrement de la clé d'accès annulé.",
+      err,
+    )
+  }
+  if (!credential) {
+    throw browserError("Enregistrement de la clé d'accès annulé.")
+  }
+  await assertExpectedIdentity({
+    userId: expectedUserId,
+    sessionId: expectedSessionId,
+  })
+
+  return verifyPasskeyRegistration({
+    challengeId,
+    response: serializeRegistrationCredential(credential),
+    deviceName,
+  })
+}
 
 export const refresh = () => request("post", "/auth/refresh", {})
 
@@ -100,6 +263,8 @@ export const authApi = {
   resendTwoFactor,
   getPasskeyAuthenticationOptions,
   verifyPasskeyAuthentication,
+  authenticateWithPasskey,
+  registerPasskey,
   refresh,
   logout,
   forgotPassword,

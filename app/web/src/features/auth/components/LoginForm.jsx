@@ -66,6 +66,14 @@ export function LoginForm({ onLogin, onGoogle, onPasskey }) {
     }
   }
 
+  async function runAlternative(handler) {
+    try {
+      await handler?.()
+    } catch (err) {
+      setError("root", { message: getApiError(err).message })
+    }
+  }
+
   function checkCapsLock(e) {
     setCapsLock(e.getModifierState?.("CapsLock") ?? false)
   }
@@ -169,11 +177,23 @@ export function LoginForm({ onLogin, onGoogle, onPasskey }) {
           <FieldSeparator>ou continuer avec</FieldSeparator>
 
           <div className="grid grid-cols-2 gap-3">
-            <Button type="button" variant="outline" size="lg" disabled={isSubmitting} onClick={onGoogle}>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={isSubmitting || !onGoogle}
+              onClick={() => runAlternative(onGoogle)}
+            >
               <GoogleIcon />
               Google
             </Button>
-            <Button type="button" variant="outline" size="lg" disabled={isSubmitting} onClick={onPasskey}>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={isSubmitting || !onPasskey}
+              onClick={() => runAlternative(onPasskey)}
+            >
               <KeyRound />
               Clé d'accès
             </Button>

@@ -60,8 +60,38 @@ ALTER TABLE "user_organizations"
     ADD COLUMN IF NOT EXISTS "blockedReason" TEXT,
     ADD COLUMN IF NOT EXISTS "blockedById" TEXT;
 
+CREATE TABLE IF NOT EXISTS "invitations" (
+    "id" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "role" "OrgRole" NOT NULL,
+    "tokenHash" TEXT NOT NULL,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "acceptedAt" TIMESTAMP(3),
+    "revokedAt" TIMESTAMP(3),
+    "invitedById" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "status" "InvitationStatus" NOT NULL DEFAULT 'PENDING',
+    CONSTRAINT "invitations_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "invitations_tokenHash_key"
+    ON "invitations"("tokenHash");
+CREATE INDEX IF NOT EXISTS "invitations_organizationId_email_idx"
+    ON "invitations"("organizationId", "email");
+
 ALTER TABLE "invitations"
     ADD COLUMN IF NOT EXISTS "status" "InvitationStatus" NOT NULL DEFAULT 'PENDING';
+
+ALTER TABLE "invitations"
+    ADD CONSTRAINT "invitations_organizationId_fkey"
+    FOREIGN KEY ("organizationId") REFERENCES "organizations"("id")
+    ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "invitations"
+    ADD CONSTRAINT "invitations_invitedById_fkey"
+    FOREIGN KEY ("invitedById") REFERENCES "users"("id")
+    ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "projects"
     ADD COLUMN IF NOT EXISTS "validationStatus" "ValidationStatus" NOT NULL DEFAULT 'DRAFT',
@@ -133,7 +163,7 @@ CREATE TABLE IF NOT EXISTS "invoices" (
     "id" TEXT NOT NULL,
     "organizationId" TEXT,
     "amount" DECIMAL(12,2) NOT NULL,
-    "currency" TEXT NOT NOT NULL DEFAULT 'CDF',
+    "currency" TEXT NOT NULL DEFAULT 'CDF',
     "dueAt" TIMESTAMP(3) NOT NULL,
     "paidAt" TIMESTAMP(3),
     "remindedAt" TIMESTAMP(3),
@@ -146,11 +176,11 @@ CREATE INDEX IF NOT EXISTS "invoices_organizationId_dueAt_idx"
 
 CREATE TABLE IF NOT EXISTS "project_validation_events" (
     "id" TEXT NOT NULL,
-    "projectId" TEXT NOT NOT NULL,
+    "projectId" TEXT NOT NULL,
     "status" "ValidationStatus" NOT NULL,
     "actorId" TEXT NOT NULL,
     "reason" TEXT,
-    "createdAt" TIMESTAMP(3) NOT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "project_validation_events_pkey" PRIMARY KEY ("id")
 );
 

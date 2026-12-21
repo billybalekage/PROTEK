@@ -10,6 +10,8 @@ import ResetPasswordPage from "@/features/auth/pages/ResetPasswordPage"
 import SessionsPage from "@/features/auth/pages/SessionsPage"
 import TwoFactorPage from "@/features/auth/pages/TwoFactorPage"
 import VerifyEmailPage from "@/features/auth/pages/VerifyEmailPage"
+import AccountPage from "@/features/auth/pages/AccountPage"
+import { ProtectedRoute } from "@/features/auth/components/ProtectedRoute"
 import ProjectsPage from "@/features/projects/pages/ProjectsPage"
 
 export const router = createBrowserRouter([
@@ -31,20 +33,24 @@ export const router = createBrowserRouter([
   { path: "/two-factor", element: <TwoFactorPage /> },
 
   // --- Application (navbar + sidebar) ---
-  // TODO : entourer AppLayout de <ProtectedRoute> quand l'auth sera branchée
   {
-    element: <AppLayout />,
+    element: <ProtectedRoute />,
     children: [
-      { path: "/projects", element: <ProjectsPage /> },
-      { path: "/projects/new", element: <PlaceholderPage title="Nouveau projet" /> },
-      { path: "/projects/:projectId", element: <PlaceholderPage title="Projet" /> },
-      { path: "/catalog", element: <PlaceholderPage title="Catalogue de composants" /> },
-      { path: "/organization/members", element: <PlaceholderPage title="Membres" /> },
-      { path: "/organization/activity", element: <PlaceholderPage title="Journal d'activité" /> },
-      { path: "/organization/settings", element: <PlaceholderPage title="Paramètres" /> },
-      { path: "/notifications", element: <PlaceholderPage title="Notifications" /> },
-      { path: "/account", element: <PlaceholderPage title="Mon compte" /> },
-      { path: "/sessions", element: <SessionsPage /> },
+      {
+        element: <AppLayout />,
+        children: [
+          { path: "/projects", element: <ProjectsPage /> },
+          { path: "/projects/new", element: <PlaceholderPage title="Nouveau projet" /> },
+          { path: "/projects/:projectId", element: <PlaceholderPage title="Projet" /> },
+          { path: "/catalog", element: <PlaceholderPage title="Catalogue de composants" /> },
+          { path: "/organization/members", element: <PlaceholderPage title="Membres" /> },
+          { path: "/organization/activity", element: <PlaceholderPage title="Journal d'activité" /> },
+          { path: "/organization/settings", element: <PlaceholderPage title="Paramètres" /> },
+          { path: "/notifications", element: <PlaceholderPage title="Notifications" /> },
+          { path: "/account", element: <AccountPage /> },
+          { path: "/sessions", element: <SessionsPage /> },
+        ],
+      },
     ],
   },
 

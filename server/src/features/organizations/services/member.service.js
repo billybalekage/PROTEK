@@ -47,6 +47,8 @@ function record(action, userId, organizationId, ipAddress, details = {}) {
 
 async function invite({ organizationId, userId, email, role }, { ipAddress, now = new Date() } = {}) {
   await assertCanManage(organizationId, userId);
+  const organization = await organizationRepository.findById(organizationId);
+  if (!organization) throw new NotFoundError("Organisation introuvable.");
   const subscription = await organizationRepository.findSubscription(
     organizationId,
   );
@@ -77,6 +79,7 @@ async function invite({ organizationId, userId, email, role }, { ipAddress, now 
   });
   await invitationMailer.sendInvitation({
     email,
+    organizationName: organization.name,
     organizationId,
     invitationId: invitation.id,
     token,

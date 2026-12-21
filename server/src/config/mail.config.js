@@ -4,6 +4,13 @@ const driver =
   process.env.MAIL_DRIVER ||
   (process.env.NODE_ENV === "production" ? "smtp" : "console");
 const logoUrl = process.env.MAIL_LOGO_URL || null;
+const smtpHost = process.env.MAIL_HOST || process.env.SMTP_HOST;
+const smtpPort =
+  process.env.MAIL_PORT || process.env.SMTP_PORT || "587";
+const smtpSecure =
+  process.env.MAIL_SECURE || process.env.SMTP_SECURE || "false";
+const smtpUser = process.env.MAIL_USER || process.env.SMTP_USER;
+const smtpPass = process.env.MAIL_PASS || process.env.SMTP_SECRET;
 
 if (!["smtp", "console"].includes(driver)) {
   throw new Error(`MAIL_DRIVER inconnu : ${driver}`);
@@ -21,11 +28,11 @@ module.exports = Object.freeze({
   driver,
   from: process.env.MAIL_FROM || "PROTEK <no-reply@protek.com>",
   smtp: Object.freeze({
-    host: process.env.MAIL_HOST,
-    port: Number.parseInt(process.env.MAIL_PORT, 10) || 587,
-    secure: process.env.MAIL_SECURE === "true",
-    user: process.env.MAIL_USER,
-    pass: process.env.MAIL_PASS,
+    host: smtpHost,
+    port: Number.parseInt(smtpPort, 10) || 587,
+    secure: smtpSecure.toLowerCase() === "true",
+    user: smtpUser,
+    pass: smtpPass,
   }),
   brand: Object.freeze({
     name: "PROTEK",

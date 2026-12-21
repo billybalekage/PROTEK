@@ -40,16 +40,6 @@ async function record(action, userId, organizationId, ipAddress, details = {}) {
   });
 };
 
-async function record(action, userId, organizationId, ipAddress, details = {}) {
-  return audit.record({
-    action,
-    userId,
-    organizationId,
-    ipAddress,
-    details: { organizationId, ...details },
-  });
-}
-
 async function updateSettings({ organizationId, userId, ...data }, { ipAddress } = {}) {
   await assertCanManage(organizationId, userId);
   const organization = await organizationRepository.updateSettings(

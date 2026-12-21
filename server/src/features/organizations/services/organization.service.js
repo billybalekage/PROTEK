@@ -55,4 +55,4 @@ async function createOrganization(
   };
 };
 
-module.exports = { createOrganization };
+module.exports = { create: createOrganization };

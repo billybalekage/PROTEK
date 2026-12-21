@@ -28,6 +28,10 @@ beforeEach(() => {
     role: "OWNER",
   });
   organizationRepository.findSubscription.mockResolvedValue(null);
+  organizationRepository.findById.mockResolvedValue({
+    id: "org-1",
+    name: "Kivu Énergie",
+  });
   membershipRepository.listByOrganization.mockResolvedValue([]);
   invitationRepository.create.mockResolvedValue({
     id: "invitation-1",
@@ -71,6 +75,7 @@ test("creates and sends an invitation without exposing the token", async () => {
   expect(invitationMailer.sendInvitation).toHaveBeenCalledWith(
     expect.objectContaining({
       email: "member@example.cd",
+      organizationName: "Kivu Énergie",
       token: "opaque-invitation-token",
     }),
   );

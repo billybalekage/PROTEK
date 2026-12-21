@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "74b5b574-865f-4e31-b8dc-a1cb2e8e4d67",
     "name": "PROTEK API",
-    "description": "Collection de tests manuels des routes disponibles. Renseigner baseUrl et les données de compte avant utilisation. Le parcours conseillé est : Inscription -> Vérification e-mail -> Connexion -> Compte et sessions.\n\nLes parcours Google, 2FA par e-mail et passkeys nécessitent leur configuration serveur. Les vérifications WebAuthn doivent recevoir la réponse JSON produite par le navigateur après un appel aux API WebAuthn. Les routes Swagger ne sont disponibles que si SWAGGER_ENABLED=true. La route de test d'erreur est réservée à l'environnement non-production.",
+    "description": "Collection de tests manuels des routes disponibles. Renseigner baseUrl et les données de compte avant utilisation. Le parcours conseillé est : Inscription -> Vérification e-mail -> Connexion -> Compte et sessions.\n\nLes parcours Google, 2FA par e-mail et passkeys nécessitent leur configuration serveur. Les vérifications WebAuthn doivent recevoir la réponse JSON produite par le navigateur après un appel aux API WebAuthn. Les routes Swagger ne sont disponibles que si SWAGGER_ENABLED=true. La route de test d'erreur est réservée à l'environnement non-production.\n\nLe dossier Organisations couvre la création, le KYC, la politique, les membres, les paramètres, le catalogue, la validation et la facturation.\n\nLe dossier Organisations couvre la création, le KYC, la politique, les membres, les paramètres, le catalogue, la validation et la facturation.\n\nLe dossier Organisations couvre la création, le KYC, la politique, les membres, les paramètres, le catalogue, la validation et la facturation.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -74,6 +74,76 @@
     {
       "key": "newEmail",
       "value": "nouveau@example.com",
+      "type": "string"
+    },
+    {
+      "key": "organizationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "organizationName",
+      "value": "Entreprise Test",
+      "type": "string"
+    },
+    {
+      "key": "memberId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "projectId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invoiceId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "documentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reviewerId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nextOwnerId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "targetUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invitationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invitationToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "twoFactorCode",
+      "value": "000000",
+      "type": "string"
+    },
+    {
+      "key": "protekAdminKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "appealId",
+      "value": "",
       "type": "string"
     }
   ],
@@ -1149,6 +1219,1032 @@
             "description": "Appeler d’abord Mon compte ou remplacer sessionId par un UUID de session à révoquer. Retourne HTTP 204."
           },
           "response": []
+        }
+      ]
+    },
+    {
+      "name": "Organisations",
+      "description": "Parcours complet du feature organizations. Renseigner les variables organisationId, memberId, projectId, invoiceId et protekAdminKey avant utilisation.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Création et consultation",
+          "item": [
+            {
+              "name": "Créer une organisation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"{{organizationName}}\",\n  \"country\": \"RDC\",\n  \"city\": \"Goma\",\n  \"sector\": \"ELECTRICAL_INSTALLATION\",\n  \"teamSize\": \"ONE_TO_TWO\",\n  \"rccm\": \"RCCM-TEST\",\n  \"taxId\": \"IMPOT-TEST\",\n  \"address\": \"Goma\",\n  \"phone\": \"+243812345678\",\n  \"professionalEmail\": \"contact@example.com\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations"
+                  ]
+                },
+                "description": "Crée l'organisation et affecte automatiquement OWNER au créateur."
+              },
+              "response": []
+            },
+            {
+              "name": "Consulter une organisation",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}"
+                  ]
+                },
+                "description": "Retourne l'organisation et le rôle du membre authentifié."
+              },
+              "response": []
+            },
+            {
+              "name": "Mettre à jour les paramètres",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"{{organizationName}}\",\n  \"logoUrl\": \"https://example.com/logo.png\",\n  \"reportHeader\": {\n    \"company\": \"{{organizationName}}\",\n    \"address\": \"Goma\"\n  },\n  \"doubleControl\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "settings"
+                  ]
+                },
+                "description": "Réservé au Propriétaire ou à l'administrateur organisation."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "KYC, suspension et recours",
+          "item": [
+            {
+              "name": "Soumettre un document KYC",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"COMMERCIAL_REGISTER\",\n  \"encryptedFile\": \"base64-ou-reference-chiffree\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/kyc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "kyc"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Décider un document KYC",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Protek-Admin-Key",
+                    "value": "{{protekAdminKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"documentId\": \"{{documentId}}\",\n  \"reviewerId\": \"{{reviewerId}}\",\n  \"status\": \"APPROVED\",\n  \"rejectionReason\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/kyc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "kyc"
+                  ]
+                },
+                "description": "Route administrateur PROTEK. Utiliser APPROVED, REJECTED ou EXPIRED."
+              },
+              "response": []
+            },
+            {
+              "name": "Suspendre une organisation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Protek-Admin-Key",
+                    "value": "{{protekAdminKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Impayé\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/suspend",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "suspend"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Réactiver une organisation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Protek-Admin-Key",
+                    "value": "{{protekAdminKey}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/reactivate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "reactivate"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Contester une suspension",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Paiement effectué, veuillez réexaminer la suspension.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/appeal",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "appeal"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Répondre à un recours",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Protek-Admin-Key",
+                    "value": "{{protekAdminKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"appealId\": \"{{appealId}}\",\n  \"response\": \"Recours examiné.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/appeal/respond",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "appeal",
+                    "respond"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Suppression",
+          "item": [
+            {
+              "name": "Demander un code de suppression",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/deletion-code",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "deletion-code"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Demander la suppression",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"organizationName\": \"{{organizationName}}\",\n  \"twoFactorCode\": \"{{twoFactorCode}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/deletion",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "deletion"
+                  ]
+                },
+                "description": "Le code 2FA est requis uniquement si la 2FA est activée."
+              },
+              "response": []
+            },
+            {
+              "name": "Annuler la suppression",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/deletion/cancel",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "deletion",
+                    "cancel"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Purger les suppressions expirées",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Protek-Admin-Key",
+                    "value": "{{protekAdminKey}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/purge-expired",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "purge-expired"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Suppression forcée PROTEK",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Protek-Admin-Key",
+                    "value": "{{protekAdminKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Fraude confirmée\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/force-delete",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "force-delete"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Membres",
+          "item": [
+            {
+              "name": "Inviter un membre",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"membre@example.com\",\n  \"role\": \"TECHNICIAN\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/invitations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "invitations"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Accepter une invitation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"invitationId\": \"{{invitationId}}\",\n  \"token\": \"{{invitationToken}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/invitations/accept",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "invitations",
+                    "accept"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Changer le rôle d'un membre",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role\": \"ING_ELECTRICIAN\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/members/{{memberId}}/role",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "members",
+                    "{{memberId}}",
+                    "role"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Retirer un membre",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/members/{{memberId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "members",
+                    "{{memberId}}"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Bloquer un membre",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Compte non conforme\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/members/{{memberId}}/block",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "members",
+                    "{{memberId}}",
+                    "block"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Réaffecter les projets d'un membre",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"projectIds\": [\n    \"{{projectId}}\"\n  ],\n  \"targetUserId\": \"{{targetUserId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/members/{{memberId}}/reassign",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "members",
+                    "{{memberId}}",
+                    "reassign"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Transférer la propriété",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nextOwnerId\": \"{{nextOwnerId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/transfer-owner",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "transfer-owner"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Réattribuer la propriété par PROTEK",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Protek-Admin-Key",
+                    "value": "{{protekAdminKey}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nextOwnerId\": \"{{nextOwnerId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/admin-transfer-owner",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "admin-transfer-owner"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Catalogue et réseau",
+          "item": [
+            {
+              "name": "Créer un profil réseau",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Profil Goma\",\n  \"voltageRanges\": {\n    \"low\": \"230V\",\n    \"high\": \"400V\"\n  },\n  \"cutoffs\": {\n    \"main\": \"63A\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/network-profiles",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "network-profiles"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Ajouter une référence au catalogue",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"componentType\": \"CABLE\",\n  \"reference\": \"CABLE-TEST-001\",\n  \"technicalData\": {\n    \"section\": \"6mm2\",\n    \"voltage\": \"400V\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/catalog",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "catalog"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Validation des projets",
+          "item": [
+            {
+              "name": "Changer le statut de validation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"PENDING_REVIEW\",\n  \"reason\": \"Prêt pour revue\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/projects/{{projectId}}/validation",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "projects",
+                    "{{projectId}}",
+                    "validation"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Facturation",
+          "item": [
+            {
+              "name": "Mettre à jour l'abonnement",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\",\n  \"seatCount\": 5,\n  \"trialEndsAt\": \"2026-12-31T23:59:59Z\",\n  \"currentPeriodEnd\": \"2027-01-31T23:59:59Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/billing/subscription",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "billing",
+                    "subscription"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Créer une facture",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 150,\n  \"currency\": \"CDF\",\n  \"dueAt\": \"2027-01-31T23:59:59Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/billing/invoices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "billing",
+                    "invoices"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Envoyer une relance",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/billing/invoices/{{invoiceId}}/reminder",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "billing",
+                    "invoices",
+                    "{{invoiceId}}",
+                    "reminder"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Consulter la facturation",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/billing",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organizations",
+                    "{{organizationId}}",
+                    "billing"
+                  ]
+                },
+                "description": ""
+              },
+              "response": []
+            }
+          ]
         }
       ]
     },

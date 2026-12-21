@@ -50,6 +50,7 @@ const schema = Joi.object({
 
   SWAGGER_ENABLED: Joi.boolean().default(false),
   API_PUBLIC_URL: Joi.string().uri().default("http://localhost:5000"),
+  PROTEK_ADMIN_KEY: Joi.string().min(32).optional(),
 }).unknown(true); // tolère les variables système
 
 const { value, error } = schema.validate(process.env, { abortEarly: false });
@@ -79,6 +80,7 @@ const env = Object.freeze({
   logLevel: value.LOG_LEVEL,
   swaggerEnabled: value.SWAGGER_ENABLED,
   apiPublicUrl: value.API_PUBLIC_URL,
+  protekAdminKey: value.PROTEK_ADMIN_KEY,
 
   db: Object.freeze({
     url: value.DATABASE_URL,

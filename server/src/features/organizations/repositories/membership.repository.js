@@ -23,4 +23,69 @@ const createOwner = (userId, organizationId, tx) =>
     },
   });
 
-module.exports = { findByUserAndOrg, createOwner };
+const create = (userId, organizationId, role, tx) =>
+  db(tx).userOrganization.create({
+    data: { userId, organizationId, role },
+  });
+
+const listByOrganization = (organizationId, tx) =>
+  db(tx).userOrganization.findMany({
+    where: { organizationId },
+    select: {
+      id: true,
+      userId: true,
+      role: true,
+      blockedAt: true,
+      blockedReason: true,
+      joinedAt: true,
+    },
+  });
+
+const updateRole = (organizationId, userId, role, tx) =>
+  db(tx).userOrganization.update({
+    where: { userId_organizationId: { userId, organizationId } },
+    data: { role },
+  });
+
+const block = (organizationId, userId, data, tx) =>
+  db(tx).userOrganization.update({
+    where: { userId_organizationId: { userId, organizationId } },
+    data,
+  });
+
+const remove = (organizationId, userId, tx) =>
+  db(tx).userOrganization.delete({
+    where: { userId_organizationId: { userId, organizationId } },
+  });
+
+const transferOwner = async (organizationId, currentOwnerId, nextOwnerId, tx) => {
+  await db(tx).userOrganization.update({
+    where: {
+      userId_organizationId: {
+        userId: currentOwnerId,
+        organizationId,
+      },
+    },
+    data: { role: "ORG_ADMIN" },
+  });
+  return db(tx).userOrganization.update({
+    where: {
+      userId_organizationId: {
+        userId: nextOwnerId,
+        organizationId,
+      },
+    },
+    data: { role: "OWNER" },
+  });
+};
+
+module.exports = {
+  findByUserAndOrg,
+  createOwner,
+  create,
+  listByOrganization,
+  updateRole,
+  block,
+  remove,
+  transferOwner,
+};

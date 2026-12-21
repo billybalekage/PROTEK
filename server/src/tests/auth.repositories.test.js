@@ -169,6 +169,7 @@ describe("auth repositories", () => {
         action: "LOGIN_FAILED",
         userId: null,
         projectId: null,
+        organizationId: null,
         ipAddress: "127.0.0.1",
         details: { reason: "unknown_user" },
       },

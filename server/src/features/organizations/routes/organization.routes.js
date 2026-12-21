@@ -2,6 +2,8 @@ const router = require("express").Router();
 const validate = require("../../../shared/middleware/validate");
 const { authenticate } = require("../../../shared/middleware/authenticate");
 const validators = require("../validators/organization.validators");
+const operationsValidators = require("../validators/organization.operations.validators");
+const requirePlatformAdmin = require("../../../shared/middleware/requirePlatformAdmin");
 const organization = require("../controllers/organization.controller");
 
 router.use((_req, res, next) => {
@@ -14,6 +16,175 @@ router.post(
   authenticate,
   validate(validators.create),
   organization.create,
+);
+
+router.get(
+  "/:organizationId",
+  authenticate,
+  validate(operationsValidators.organizationParams),
+  organization.getOrganization,
+);
+
+router.post(
+  "/:organizationId/kyc",
+  authenticate,
+  validate(operationsValidators.kycSubmit),
+  organization.submitKyc,
+);
+router.patch(
+  "/:organizationId/kyc",
+  requirePlatformAdmin,
+  validate(operationsValidators.kycDecision),
+  organization.decideKyc,
+);
+router.post(
+  "/:organizationId/suspend",
+  requirePlatformAdmin,
+  validate(operationsValidators.suspend),
+  organization.suspend,
+);
+router.post(
+  "/:organizationId/reactivate",
+  requirePlatformAdmin,
+  validate(operationsValidators.organizationParams),
+  organization.reactivate,
+);
+router.post(
+  "/:organizationId/appeal",
+  authenticate,
+  validate(operationsValidators.appeal),
+  organization.contestSuspension,
+);
+router.post(
+  "/:organizationId/appeal/respond",
+  requirePlatformAdmin,
+  validate(operationsValidators.appealResponse),
+  organization.respondAppeal,
+);
+router.post(
+  "/:organizationId/deletion-code",
+  authenticate,
+  validate(operationsValidators.organizationParams),
+  organization.requestDeletionCode,
+);
+router.post(
+  "/:organizationId/deletion",
+  authenticate,
+  validate(operationsValidators.deletionRequest),
+  organization.requestDeletion,
+);
+router.post(
+  "/:organizationId/deletion/cancel",
+  authenticate,
+  validate(operationsValidators.organizationParams),
+  organization.cancelDeletion,
+);
+router.post(
+  "/purge-expired",
+  requirePlatformAdmin,
+  organization.purgeExpired,
+);
+router.post(
+  "/:organizationId/force-delete",
+  requirePlatformAdmin,
+  validate(operationsValidators.forceDelete),
+  organization.forceDelete,
+);
+router.post(
+  "/:organizationId/invitations",
+  authenticate,
+  validate(operationsValidators.invite),
+  organization.invite,
+);
+router.post(
+  "/:organizationId/invitations/accept",
+  authenticate,
+  validate(operationsValidators.acceptInvitation),
+  organization.acceptInvitation,
+);
+router.patch(
+  "/:organizationId/members/:memberId/role",
+  authenticate,
+  validate(operationsValidators.roleChange),
+  organization.changeRole,
+);
+router.delete(
+  "/:organizationId/members/:memberId",
+  authenticate,
+  validate(operationsValidators.memberParams),
+  organization.removeMember,
+);
+router.post(
+  "/:organizationId/members/:memberId/block",
+  authenticate,
+  validate(operationsValidators.blockMember),
+  organization.blockMember,
+);
+router.post(
+  "/:organizationId/members/:memberId/reassign",
+  authenticate,
+  validate(operationsValidators.reassignProjects),
+  organization.reassignProjects,
+);
+router.post(
+  "/:organizationId/transfer-owner",
+  authenticate,
+  validate(operationsValidators.transferOwner),
+  organization.transferOwner,
+);
+router.post(
+  "/:organizationId/admin-transfer-owner",
+  requirePlatformAdmin,
+  validate(operationsValidators.transferOwner),
+  organization.adminTransferOwner,
+);
+router.patch(
+  "/:organizationId/settings",
+  authenticate,
+  validate(operationsValidators.settings),
+  organization.updateSettings,
+);
+router.post(
+  "/:organizationId/network-profiles",
+  authenticate,
+  validate(operationsValidators.networkProfile),
+  organization.createNetworkProfile,
+);
+router.post(
+  "/:organizationId/catalog",
+  authenticate,
+  validate(operationsValidators.catalog),
+  organization.createCatalog,
+);
+router.post(
+  "/:organizationId/projects/:projectId/validation",
+  authenticate,
+  validate(operationsValidators.validation),
+  organization.changeValidation,
+);
+router.put(
+  "/:organizationId/billing/subscription",
+  authenticate,
+  validate(operationsValidators.subscription),
+  organization.updateSubscription,
+);
+router.post(
+  "/:organizationId/billing/invoices",
+  authenticate,
+  validate(operationsValidators.invoice),
+  organization.createInvoice,
+);
+router.post(
+  "/:organizationId/billing/invoices/:invoiceId/reminder",
+  authenticate,
+  validate(operationsValidators.invoiceParams),
+  organization.remindInvoice,
+);
+router.get(
+  "/:organizationId/billing",
+  authenticate,
+  validate(operationsValidators.organizationParams),
+  organization.getBillingStatus,
 );
 
 module.exports = router;

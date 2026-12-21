@@ -26,6 +26,54 @@ enum OrgRole {
   READER
 }
 
+enum OrganizationStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DELETION_PENDING
+  DELETED
+}
+
+enum KycStatus {
+  NOT_SUBMITTED
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum KycDocumentType {
+  COMMERCIAL_REGISTER
+  TAX_NUMBER
+  OWNER_ID
+  ADDRESS_PROOF
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum ValidationStatus {
+  DRAFT
+  PENDING_REVIEW
+  VALIDATED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+}
+
+enum AppealStatus {
+  PENDING
+  ANSWERED
+}
+
 enum OrganizationSector {
   ELECTRICAL_INSTALLATION
   ENGINEERING_OFFICE
@@ -102,35 +150,52 @@ model User {
 }
 
 model Organization {
-  id                String               @id @default(uuid())
-  name              String
-  country           String
-  city              String
-  sector            OrganizationSector
-  teamSize          OrganizationTeamSize
-  rccm              String?
-  taxId             String?
-  address           String?
-  phone             String?
-  professionalEmail String?
-  logoUrl           String?
-  createdAt         DateTime             @default(now())
-  updatedAt         DateTime             @updatedAt
+  id                  String               @id @default(uuid())
+  name                String
+  country             String
+  city                String
+  sector              OrganizationSector
+  teamSize            OrganizationTeamSize
+  rccm                String?
+  taxId               String?
+  address             String?
+  phone               String?
+  professionalEmail   String?
+  logoUrl             String?
+  status              OrganizationStatus   @default(PENDING)
+  kycLevel            Int                  @default(0)
+  suspensionReason    String?
+  suspendedAt         DateTime?
+  deletionRequestedAt DateTime?
+  deletionScheduledAt DateTime?
+  reportHeader        Json?
+  doubleControl       Boolean              @default(false)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
-  members        UserOrganization[]
-  projects       Project[]          @relation("OrganizationProjects")
-  customCatalogs ComponentCatalog[]
-  invitations    Invitation[]
+  members         UserOrganization[]
+  projects        Project[]                    @relation("OrganizationProjects")
+  customCatalogs  ComponentCatalog[]
+  invitations     Invitation[]
+  kycDocuments    KycDocument[]
+  networkProfiles OrganizationNetworkProfile[]
+  subscription    OrganizationSubscription?
+  invoices        Invoice[]
+  auditLogs       AuditLog[]
+  appeals         OrganizationAppeal[]
 
   @@map("organizations")
 }
 
 model UserOrganization {
-  id             String   @id @default(uuid())
+  id             String    @id @default(uuid())
   userId         String
   organizationId String
-  role           OrgRole  @default(TECHNICIAN)
-  joinedAt       DateTime @default(now())
+  role           OrgRole   @default(TECHNICIAN)
+  joinedAt       DateTime  @default(now())
+  blockedAt      DateTime?
+  blockedReason  String?
+  blockedById    String?
 
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -140,17 +205,98 @@ model UserOrganization {
   @@map("user_organizations")
 }
 
-model Invitation {
+model KycDocument {
+  id              String          @id @default(uuid())
+  organizationId  String
+  type            KycDocumentType
+  encryptedFile   String
+  status          KycStatus       @default(NOT_SUBMITTED)
+  rejectionReason String?
+  reviewerId      String?
+  submittedAt     DateTime?
+  reviewedAt      DateTime?
+  expiresAt       DateTime?
+  createdAt       DateTime        @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@map("kyc_documents")
+}
+
+model OrganizationNetworkProfile {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  voltageRanges  Json
+  cutoffs        Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("organization_network_profiles")
+}
+
+model OrganizationAppeal {
+  id             String       @id @default(uuid())
+  organizationId String
+  reason         String
+  status         AppealStatus @default(PENDING)
+  response       String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@map("organization_appeals")
+}
+
+model OrganizationSubscription {
+  id               String             @id @default(uuid())
+  organizationId   String             @unique
+  status           SubscriptionStatus @default(TRIAL)
+  seatCount        Int                @default(1)
+  trialEndsAt      DateTime?
+  currentPeriodEnd DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("organization_subscriptions")
+}
+
+model Invoice {
   id             String    @id @default(uuid())
+  organizationId String?
+  amount         Decimal   @db.Decimal(12, 2)
+  currency       String    @default("CDF")
+  dueAt          DateTime
+  paidAt         DateTime?
+  remindedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, dueAt])
+  @@map("invoices")
+}
+
+model Invitation {
+  id             String           @id @default(uuid())
   organizationId String
   email          String
   role           OrgRole
-  tokenHash      String    @unique
+  tokenHash      String           @unique
   expiresAt      DateTime
   acceptedAt     DateTime?
   revokedAt      DateTime?
   invitedById    String
-  createdAt      DateTime  @default(now())
+  createdAt      DateTime         @default(now())
+  status         InvitationStatus @default(PENDING)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invitedBy    User         @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: Cascade)
@@ -258,14 +404,17 @@ model AuthChallenge {
 }
 
 model Project {
-  id          String        @id @default(uuid())
-  name        String
-  description String?
-  version     String        @default("v1") // Versionnage (v1, v2...)
-  type        ProjectType
-  status      ProjectStatus @default(DRAFT)
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id               String           @id @default(uuid())
+  name             String
+  description      String?
+  version          String           @default("v1") // Versionnage (v1, v2...)
+  type             ProjectType
+  status           ProjectStatus    @default(DRAFT)
+  validationStatus ValidationStatus @default(DRAFT)
+  validatedAt      DateTime?
+  validatedById    String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
 
   userId String?
   user   User?   @relation("UserProjects", fields: [userId], references: [id], onDelete: SetNull)
@@ -273,12 +422,27 @@ model Project {
   organizationId String?
   organization   Organization? @relation("OrganizationProjects", fields: [organizationId], references: [id], onDelete: Cascade)
 
-  installations Installation[]
-  auditLogs     AuditLog[]
+  installations    Installation[]
+  auditLogs        AuditLog[]
+  validationEvents ProjectValidationEvent[]
 
   @@index([userId])
   @@index([organizationId])
   @@map("projects")
+}
+
+model ProjectValidationEvent {
+  id        String           @id @default(uuid())
+  projectId String
+  status    ValidationStatus
+  actorId   String
+  reason    String?
+  createdAt DateTime         @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@map("project_validation_events")
 }
 
 model Installation {
@@ -320,7 +484,11 @@ model AuditLog {
   projectId String?
   project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
   @@index([userId, createdAt])
   @@index([projectId, createdAt])
+  @@index([organizationId, createdAt])
   @@map("audit_logs")
 }

@@ -1,14 +1,14 @@
 import { Link, useNavigate } from "react-router"
 import { Bell, LogOut } from "lucide-react"
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { ProtekLogo } from "@/components/logod/protek-logo"
-import { logout } from "@/features/auth/api/auth.api"
-import { currentUser, unreadNotificationsCount } from "@/mocks/workspace.mock"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { unreadNotificationsCount } from "@/mocks/workspace.mock"
 
 function getInitials(fullName) {
   return fullName
@@ -33,6 +33,7 @@ function NavIconButton({ label, children, ...props }) {
 
 export function AppNavbar() {
   const navigate = useNavigate()
+  const { user, logout } = useAuth()
 
   async function handleLogout() {
     try {
@@ -89,15 +90,14 @@ export function AppNavbar() {
             }
           >
             <Avatar>
-              {currentUser.avatarUrl && <AvatarImage src={currentUser.avatarUrl} alt="" />}
               <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
-                {getInitials(currentUser.fullName)}
+                {getInitials(user?.fullName || user?.email || "Utilisateur")}
               </AvatarFallback>
             </Avatar>
           </TooltipTrigger>
           <TooltipContent>
-            <p className="font-medium">{currentUser.fullName}</p>
-            <p className="text-xs opacity-80">{currentUser.email}</p>
+            <p className="font-medium">{user?.fullName || "Utilisateur"}</p>
+            <p className="text-xs opacity-80">{user?.email}</p>
           </TooltipContent>
         </Tooltip>
 

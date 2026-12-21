@@ -4,9 +4,13 @@ import { useNavigate } from "react-router"
 import { EnergyHub } from "@/components/animation/energy-hub"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { ProtekLogo } from "@/components/logod/protek-logo"
-import { login } from "@/features/auth/api/auth.api"
+import {
+  authenticateWithPasskey,
+  login,
+} from "@/features/auth/api/auth.api"
 import { LoginForm } from "@/features/auth/components/LoginForm"
 import { getApiError } from "@/lib/api-error"
+import { useAuth } from "@/features/auth/hooks/useAuth"
 
 const sources = [
   { id: "solaire", label: "Panneau solaire", icon: SolarPanel, x: 18, y: 20, color: "var(--warning)" },
@@ -17,6 +21,7 @@ const sources = [
 
 function LoginPages() {
   const navigate = useNavigate()
+  const { refreshUser } = useAuth()
 
   async function handleLogin({ email, password }) {
     try {
@@ -27,6 +32,7 @@ function LoginPages() {
         return
       }
 
+      await refreshUser()
       navigate("/")
     } catch (err) {
       if (getApiError(err).code === "EMAIL_NOT_VERIFIED") {
@@ -35,6 +41,16 @@ function LoginPages() {
       }
       throw err
     }
+  }
+
+  async function handlePasskey() {
+    const result = await authenticateWithPasskey()
+    if (result?.status === "MFA_REQUIRED") {
+      navigate("/two-factor", { state: { mfaToken: result.mfaToken } })
+      return
+    }
+    await refreshUser()
+    navigate("/projects", { replace: true })
   }
 
   return (
@@ -46,7 +62,7 @@ function LoginPages() {
 
         <div className="flex items-center justify-center p-6 sm:p-10">
           <div className="w-full max-w-sm">
-            <LoginForm onLogin={handleLogin} />
+            <LoginForm onLogin={handleLogin} onPasskey={handlePasskey} />
           </div>
         </div>
       </div>

@@ -19,10 +19,24 @@ enum UserStatus {
 }
 
 enum OrgRole {
+  OWNER
   ORG_ADMIN
   ING_ELECTRICIAN
   TECHNICIAN
   READER
+}
+
+enum OrganizationSector {
+  ELECTRICAL_INSTALLATION
+  ENGINEERING_OFFICE
+  OTHER
+}
+
+enum OrganizationTeamSize {
+  ONE_TO_TWO
+  THREE_TO_FIVE
+  SIX_TO_TWENTY
+  MORE_THAN_TWENTY
 }
 
 enum ProjectStatus {
@@ -88,12 +102,20 @@ model User {
 }
 
 model Organization {
-  id        String   @id @default(uuid())
-  name      String
-  logoUrl   String?
-  taxId     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                String               @id @default(uuid())
+  name              String
+  country           String
+  city              String
+  sector            OrganizationSector
+  teamSize          OrganizationTeamSize
+  rccm              String?
+  taxId             String?
+  address           String?
+  phone             String?
+  professionalEmail String?
+  logoUrl           String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
 
   members        UserOrganization[]
   projects       Project[]          @relation("OrganizationProjects")

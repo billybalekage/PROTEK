@@ -10,4 +10,17 @@ const findByUserAndOrg = (userId, organizationId, tx) =>
     select: { organizationId: true, role: true },
   });
 
-module.exports = { findByUserAndOrg };
+const createOwner = (userId, organizationId, tx) =>
+  db(tx).userOrganization.create({
+    data: {
+      userId,
+      organizationId,
+      role: "OWNER",
+    },
+    select: {
+      organizationId: true,
+      role: true,
+    },
+  });
+
+module.exports = { findByUserAndOrg, createOwner };

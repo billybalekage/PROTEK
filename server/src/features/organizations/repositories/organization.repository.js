@@ -17,6 +17,14 @@ const PUBLIC_SELECT = {
   phone: true,
   professionalEmail: true,
   logoUrl: true,
+  status: true,
+  kycLevel: true,
+  suspensionReason: true,
+  suspendedAt: true,
+  deletionRequestedAt: true,
+  deletionScheduledAt: true,
+  reportHeader: true,
+  doubleControl: true,
   createdAt: true,
   updatedAt: true,
 };
@@ -27,4 +35,183 @@ const create = (data, tx) =>
     select: PUBLIC_SELECT,
   });
 
-module.exports = { create };
+const findById = (id, tx) =>
+  db(tx).organization.findUnique({
+    where: { id },
+    select: PUBLIC_SELECT,
+  });
+
+const updateStatus = (id, data, tx) =>
+  db(tx).organization.update({
+    where: { id },
+    data,
+    select: PUBLIC_SELECT,
+  });
+
+const updateSettings = (id, data, tx) =>
+  db(tx).organization.update({
+    where: { id },
+    data,
+    select: PUBLIC_SELECT,
+  });
+
+const requestDeletion = (id, now, tx) =>
+  db(tx).organization.update({
+    where: { id },
+    data: {
+      status: "DELETION_PENDING",
+      deletionRequestedAt: now,
+      deletionScheduledAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
+    },
+    select: PUBLIC_SELECT,
+  });
+
+const cancelDeletion = (id, tx) =>
+  db(tx).organization.update({
+    where: { id },
+    data: {
+      status: "ACTIVE",
+      deletionRequestedAt: null,
+      deletionScheduledAt: null,
+    },
+    select: PUBLIC_SELECT,
+  });
+
+const purgeExpired = async (now, tx) => {
+  const organizations = await db(tx).organization.findMany({
+    where: {
+      status: "DELETION_PENDING",
+      deletionScheduledAt: { lte: now },
+    },
+    select: { id: true },
+  });
+  if (organizations.length === 0) return 0;
+  const result = await db(tx).organization.deleteMany({
+    where: {
+      id: { in: organizations.map(({ id }) => id) },
+      status: "DELETION_PENDING",
+      deletionScheduledAt: { lte: now },
+    },
+  });
+  return result.count;
+};
+
+const forceDelete = (id, tx) =>
+  db(tx).organization.delete({
+    where: { id },
+  });
+
+const createKycDocument = (data, tx) =>
+  db(tx).kycDocument.create({ data });
+
+const findKycDocument = (id, organizationId, tx) =>
+  db(tx).kycDocument.findFirst({
+    where: { id, organizationId },
+  });
+
+const decideKycDocument = (id, data, tx) =>
+  db(tx).kycDocument.update({
+    where: { id },
+    data,
+  });
+
+const setKycLevel = async (organizationId, kycLevel, tx) => {
+  const current = await db(tx).organization.findUnique({
+    where: { id: organizationId },
+    select: { status: true },
+  });
+  return db(tx).organization.update({
+    where: { id: organizationId },
+    data: {
+      kycLevel,
+      ...(current?.status === "PENDING" && { status: "ACTIVE" }),
+    },
+    select: PUBLIC_SELECT,
+  });
+};
+
+const createNetworkProfile = (data, tx) =>
+  db(tx).organizationNetworkProfile.create({ data });
+
+const createAppeal = (data, tx) =>
+  db(tx).organizationAppeal.create({ data });
+
+const respondAppeal = (organizationId, appealId, response, tx) =>
+  db(tx).organizationAppeal.updateMany({
+    where: { id: appealId, organizationId, status: "PENDING" },
+    data: { status: "ANSWERED", response },
+  });
+
+const createCatalog = (data, tx) =>
+  db(tx).componentCatalog.create({ data });
+
+const upsertSubscription = async (organizationId, data, tx) => {
+  const subscription = await db(tx).organizationSubscription.upsert({
+    where: { organizationId },
+    create: { organizationId, ...data },
+    update: data,
+  });
+  if (data.status === "ACTIVE" || data.status === "TRIAL") {
+    await db(tx).organization.update({
+      where: { id: organizationId },
+      data: { status: "ACTIVE" },
+    });
+  } else if (data.status === "PAST_DUE") {
+    await db(tx).organization.update({
+      where: { id: organizationId },
+      data: { status: "SUSPENDED", suspensionReason: "IMPAYE" },
+    });
+  }
+  return subscription;
+};
+
+const findSubscription = (organizationId, tx) =>
+  db(tx).organizationSubscription.findUnique({
+    where: { organizationId },
+  });
+
+const createInvoice = (data, tx) =>
+  db(tx).invoice.create({ data });
+
+const remindInvoice = (organizationId, invoiceId, now, tx) =>
+  db(tx).invoice.updateMany({
+    where: { id: invoiceId, organizationId, paidAt: null },
+    data: { remindedAt: now },
+  });
+
+const getBillingStatus = (organizationId, tx) =>
+  db(tx).organization.findUnique({
+    where: { id: organizationId },
+    select: {
+      status: true,
+      subscription: true,
+      invoices: {
+        where: { paidAt: null },
+        orderBy: { dueAt: "asc" },
+      },
+    },
+  });
+
+module.exports = {
+  create,
+  findById,
+  updateStatus,
+  updateSettings,
+  requestDeletion,
+  cancelDeletion,
+  purgeExpired,
+  forceDelete,
+  createKycDocument,
+  findKycDocument,
+  decideKycDocument,
+  setKycLevel,
+  createNetworkProfile,
+  createAppeal,
+  respondAppeal,
+  createCatalog,
+  upsertSubscription,
+  findSubscription,
+  createInvoice,
+  remindInvoice,
+  getBillingStatus,
+};

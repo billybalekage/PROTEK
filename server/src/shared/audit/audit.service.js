@@ -10,6 +10,7 @@ const record = async (entry) => {
     logger.error(
       {
         action: entry.action,
+        organizationId: entry.organizationId,
         err: { name: err.name, code: err.code },
       },
       "Échec d'écriture du journal d'audit",

@@ -10,9 +10,12 @@ import {
   revokeOtherSessions,
   revokeSession,
 } from "@/features/auth/api/auth.api"
-import { getApiError } from "@/lib/api-error"
+import { getApiError, LocalAuthError } from "@/lib/api-error"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { getMe } from "@/features/auth/api/auth.api"
 
 export default function SessionsPage() {
+  const { user, sessionId } = useAuth()
   const [sessions, setSessions] = useState([])
   const [error, setError] = useState("")
   const [isLoading, setIsLoading] = useState(true)
@@ -35,14 +38,28 @@ export default function SessionsPage() {
     load()
   }, [])
 
+  async function assertCurrentIdentity() {
+    const result = await getMe()
+    if (
+      result?.user?.id !== user?.id ||
+      result?.sessionId !== sessionId
+    ) {
+      throw new LocalAuthError(
+        "La session a changé. Reconnectez-vous avant de continuer.",
+      )
+    }
+  }
+
   async function revoke(id) {
     setBusyId(id)
     setError("")
     try {
+      await assertCurrentIdentity()
       await revokeSession(id)
       await load()
     } catch (err) {
       setError(getApiError(err).message)
+    } finally {
       setBusyId("")
     }
   }
@@ -51,10 +68,12 @@ export default function SessionsPage() {
     setBusyId("others")
     setError("")
     try {
+      await assertCurrentIdentity()
       await revokeOtherSessions()
       await load()
     } catch (err) {
       setError(getApiError(err).message)
+    } finally {
       setBusyId("")
     }
   }

@@ -1,8 +1,31 @@
 // Lit une erreur axios renvoyée par l'API PROTEK.
 // Format du backend : { success: false, error: { code, message, details } }
+export class LocalAuthError extends Error {
+  constructor(message, { cause } = {}) {
+    super(message, { cause })
+    this.name = "LocalAuthError"
+  }
+}
+
+export class BrowserAuthError extends LocalAuthError {
+  constructor(message, options) {
+    super(message, options)
+    this.name = "BrowserAuthError"
+  }
+}
+
 export function getApiError(err) {
   const response = err?.response
   const error = response?.data?.error
+
+  if (err instanceof LocalAuthError || err?.name === "LocalAuthError" || err?.name === "BrowserAuthError") {
+    return {
+      status: null,
+      code: err.name === "BrowserAuthError" ? "BROWSER_AUTH_ERROR" : "LOCAL_AUTH_ERROR",
+      message: err.message,
+      details: [],
+    }
+  }
 
   if (!response) {
     return {

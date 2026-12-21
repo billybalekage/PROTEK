@@ -8,17 +8,26 @@ import {
   verifyTwoFactor,
 } from "@/features/auth/api/auth.api"
 import { useAuth } from "@/features/auth/hooks/useAuth"
+import { getSafeRedirect } from "@/features/auth/auth-navigation"
+import { LocalAuthError } from "@/lib/api-error"
 
 export default function TwoFactorPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { refreshUser } = useAuth()
+  const { refreshUser, setAuthenticatedUser } = useAuth()
   const mfaToken = location.state?.mfaToken
+  const redirectTo = getSafeRedirect(location.state?.from)
 
   async function submit(code) {
-    await verifyTwoFactor({ mfaToken, code })
-    await refreshUser()
-    navigate("/projects", { replace: true })
+    const result = await verifyTwoFactor({ mfaToken, code })
+    if (result?.user) setAuthenticatedUser({ user: result.user })
+    const authenticatedUser = await refreshUser()
+    if (!authenticatedUser) {
+      throw new LocalAuthError(
+        "Impossible de charger votre compte. Reconnectez-vous.",
+      )
+    }
+    navigate(redirectTo, { replace: true })
   }
 
   async function resend() {

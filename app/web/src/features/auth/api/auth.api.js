@@ -1,5 +1,6 @@
 import { http } from "@/lib/http"
 import { clearAccessToken, setAccessToken } from "@/lib/store"
+import { BrowserAuthError } from "@/lib/api-error"
 
 const request = async (method, url, data) => {
   const response = await http.request({ method, url, data })
@@ -106,17 +107,45 @@ const serializeRegistrationCredential = (credential) => ({
   },
 })
 
+const browserError = (message, cause) =>
+  new BrowserAuthError(message, { cause })
+
+const assertExpectedIdentity = async ({ userId, sessionId }) => {
+  const result = await getMe()
+  if (
+    result?.user?.id !== userId ||
+    (sessionId && result?.sessionId !== sessionId)
+  ) {
+    throw browserError(
+      "La session a changé. Reconnectez-vous avant de continuer.",
+    )
+  }
+}
+
 export const authenticateWithPasskey = async () => {
   if (!window.PublicKeyCredential || !navigator.credentials) {
-    throw new Error("Les clés d'accès ne sont pas prises en charge par ce navigateur.")
+    throw browserError(
+      "Les clés d'accès ne sont pas prises en charge par ce navigateur.",
+    )
   }
 
   const { challengeId, options } =
     await getPasskeyAuthenticationOptions()
-  const credential = await navigator.credentials.get({
-    publicKey: prepareAuthenticationOptions(options),
-  })
-  if (!credential) throw new Error("Authentification par clé d'accès annulée.")
+  let credential
+  try {
+    credential = await navigator.credentials.get({
+      publicKey: prepareAuthenticationOptions(options),
+    })
+  } catch (err) {
+    if (err instanceof BrowserAuthError) throw err
+    throw browserError(
+      err?.message || "Authentification par clé d'accès annulée.",
+      err,
+    )
+  }
+  if (!credential) {
+    throw browserError("Authentification par clé d'accès annulée.")
+  }
 
   return verifyPasskeyAuthentication({
     challengeId,
@@ -124,16 +153,45 @@ export const authenticateWithPasskey = async () => {
   })
 }
 
-export const registerPasskey = async ({ deviceName } = {}) => {
+export const registerPasskey = async ({
+  deviceName,
+  expectedUserId,
+  expectedSessionId,
+} = {}) => {
   if (!window.PublicKeyCredential || !navigator.credentials) {
-    throw new Error("Les clés d'accès ne sont pas prises en charge par ce navigateur.")
+    throw browserError(
+      "Les clés d'accès ne sont pas prises en charge par ce navigateur.",
+    )
   }
 
-  const { challengeId, options } = await getPasskeyRegistrationOptions()
-  const credential = await navigator.credentials.create({
-    publicKey: prepareRegistrationOptions(options),
+  await assertExpectedIdentity({
+    userId: expectedUserId,
+    sessionId: expectedSessionId,
   })
-  if (!credential) throw new Error("Enregistrement de la clé d'accès annulé.")
+  const { challengeId, options } = await getPasskeyRegistrationOptions()
+  await assertExpectedIdentity({
+    userId: expectedUserId,
+    sessionId: expectedSessionId,
+  })
+  let credential
+  try {
+    credential = await navigator.credentials.create({
+      publicKey: prepareRegistrationOptions(options),
+    })
+  } catch (err) {
+    if (err instanceof BrowserAuthError) throw err
+    throw browserError(
+      err?.message || "Enregistrement de la clé d'accès annulé.",
+      err,
+    )
+  }
+  if (!credential) {
+    throw browserError("Enregistrement de la clé d'accès annulé.")
+  }
+  await assertExpectedIdentity({
+    userId: expectedUserId,
+    sessionId: expectedSessionId,
+  })
 
   return verifyPasskeyRegistration({
     challengeId,

@@ -62,15 +62,15 @@ export function LoginForm({ onLogin, onGoogle, onPasskey }) {
         return
       }
 
-      async function runAlternative(handler) {
-        try {
-          await handler?.()
-        } catch (err) {
-          setError("root", { message: getApiError(err).message })
-        }
-      }
-
       setError("root", { message })
+    }
+  }
+
+  async function runAlternative(handler) {
+    try {
+      await handler?.()
+    } catch (err) {
+      setError("root", { message: getApiError(err).message })
     }
   }
 

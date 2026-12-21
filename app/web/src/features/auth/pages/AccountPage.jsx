@@ -29,14 +29,15 @@ function Field({ label, children }) {
 }
 
 export default function AccountPage() {
-  const { user, refreshUser } = useAuth()
+  const { user, sessionId, refreshUser } = useAuth()
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState("")
   const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [newEmail, setNewEmail] = useState("")
-  const [code, setCode] = useState("")
+  const [emailCode, setEmailCode] = useState("")
+  const [twoFactorCode, setTwoFactorCode] = useState("")
   const [twoFactorStep, setTwoFactorStep] = useState("")
   const [emailStep, setEmailStep] = useState(false)
 
@@ -74,8 +75,10 @@ export default function AccountPage() {
 
   async function confirmEmail(event) {
     event.preventDefault()
-    await run("email-confirm", () => confirmEmailChange({ code }))
-    setEmailStep(false)
+    const result = await run("email-confirm", () =>
+      confirmEmailChange({ code: emailCode }),
+    )
+    if (result) setEmailStep(false)
   }
 
   async function startTwoFactor() {
@@ -96,14 +99,20 @@ export default function AccountPage() {
     event.preventDefault()
     const callback =
       twoFactorStep === "disable"
-        ? () => disableTwoFactor({ code })
-        : () => verifyTwoFactorEnrollment({ code })
-    await run("2fa-confirm", callback)
-    setTwoFactorStep("")
+        ? () => disableTwoFactor({ code: twoFactorCode })
+        : () => verifyTwoFactorEnrollment({ code: twoFactorCode })
+    const result = await run("2fa-confirm", callback)
+    if (result) setTwoFactorStep("")
   }
 
   async function registerKey() {
-    await run("passkey", () => registerPasskey({ deviceName: "Navigateur" }))
+    await run("passkey", () =>
+      registerPasskey({
+        deviceName: "Navigateur",
+        expectedUserId: user?.id,
+        expectedSessionId: sessionId,
+      }),
+    )
   }
 
   return (
@@ -179,9 +188,9 @@ export default function AccountPage() {
               <Input
                 inputMode="numeric"
                 maxLength={6}
-                value={code}
+                value={emailCode}
                 onChange={(event) =>
-                  setCode(event.target.value.replace(/\D/g, ""))
+                  setEmailCode(event.target.value.replace(/\D/g, ""))
                 }
               />
             </Field>
@@ -222,9 +231,9 @@ export default function AccountPage() {
               <Input
                 inputMode="numeric"
                 maxLength={6}
-                value={code}
+                value={twoFactorCode}
                 onChange={(event) =>
-                  setCode(event.target.value.replace(/\D/g, ""))
+                  setTwoFactorCode(event.target.value.replace(/\D/g, ""))
                 }
               />
             </Field>

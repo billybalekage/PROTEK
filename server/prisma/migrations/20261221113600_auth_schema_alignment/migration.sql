@@ -22,12 +22,6 @@ ALTER TABLE "users"
 ALTER TABLE "users"
     ALTER COLUMN "password_hash" DROP NOT NULL;
 
-UPDATE "users"
-SET
-    "status" = 'ACTIVE',
-    "emailVerifiedAt" = COALESCE("emailVerifiedAt", "createdAt")
-WHERE "status" = 'PENDING_VERIFICATION';
-
 CREATE UNIQUE INDEX IF NOT EXISTS "users_googleId_key"
     ON "users"("googleId");
 

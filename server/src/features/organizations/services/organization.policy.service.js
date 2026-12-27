@@ -10,6 +10,7 @@ const userRepository = require("../../auth/repositories/user.repository");
 const accountService = require("../../auth/services/account.service");
 const otpService = require("../../auth/services/otp.service");
 const authMailer = require("../../auth/services/authMailer.service");
+const { saveEncryptedFile } = require("../../../shared/infra/secureFileStorage");
 const organizationRepository = require("../repositories/organization.repository");
 const membershipRepository = require("../repositories/membership.repository");
 
@@ -23,34 +24,39 @@ const assertOwner = async (organizationId, userId) => {
   }
 };
 
-const record = (action, userId, organizationId, ipAddress, details = {}) =>
+const record = (action, userId, organizationId, ipAddress, details = {}, tx) =>
   audit.record({
     action,
     userId,
     organizationId,
     ipAddress,
     details: { organizationId, ...details },
-  });
+  }, tx);
 
 const submitKyc = async (
   { organizationId, userId, type, encryptedFile },
   { ipAddress, now = new Date() } = {},
 ) => {
   await assertOwner(organizationId, userId);
-  const document = await organizationRepository.createKycDocument({
-    organizationId,
-    type,
-    encryptedFile,
-    status: "IN_REVIEW",
-    submittedAt: now,
+  const storageKey = await saveEncryptedFile(encryptedFile);
+  const document = await runInTransaction(async (tx) => {
+    const created = await organizationRepository.createKycDocument({
+      organizationId,
+      type,
+      storageKey,
+      status: "IN_REVIEW",
+      submittedAt: now,
+    }, tx);
+    await record(
+      "KYC_SUBMITTED",
+      userId,
+      organizationId,
+      ipAddress,
+      { documentId: created.id, type },
+      tx,
+    );
+    return created;
   });
-  await record(
-    "KYC_SUBMITTED",
-    userId,
-    organizationId,
-    ipAddress,
-    { documentId: document.id, type },
-  );
   return document;
 };
 
@@ -58,7 +64,7 @@ const decideKyc = async (
   {
     organizationId,
     documentId,
-    reviewerId,
+    userId,
     status,
     rejectionReason,
   },
@@ -69,31 +75,39 @@ const decideKyc = async (
     organizationId,
   );
   if (!document) throw new NotFoundError("Document KYC introuvable.");
+  if (document.status !== "IN_REVIEW") {
+    throw new ForbiddenError("Cette décision KYC a déjà été enregistrée.");
+  }
 
   const data = {
     status,
-    reviewerId,
+    reviewerId: userId,
     reviewedAt: now,
     rejectionReason: status === "REJECTED" ? rejectionReason : null,
   };
   const updated = await runInTransaction(async (tx) => {
     const decided = await organizationRepository.decideKycDocument(
       documentId,
+      organizationId,
       data,
       tx,
     );
+    if (decided.count !== 1) {
+      throw new ForbiddenError("Cette décision KYC a déjà été enregistrée.");
+    }
     if (status === "APPROVED") {
       await organizationRepository.setKycLevel(organizationId, 1, tx);
     }
+    await record(
+      "KYC_DECISION",
+      userId,
+      organizationId,
+      ipAddress,
+      { documentId, status, rejectionReason },
+      tx,
+    );
     return decided;
   });
-  await record(
-    "KYC_DECISION",
-    reviewerId,
-    organizationId,
-    ipAddress,
-    { documentId, status, rejectionReason },
-  );
   return updated;
 };
 
@@ -101,16 +115,25 @@ const suspend = async (
   { organizationId, userId, reason },
   { ipAddress, now = new Date() } = {},
 ) => {
-  const organization = await organizationRepository.updateStatus(
-    organizationId,
-    {
-      status: "SUSPENDED",
-      suspensionReason: reason,
-      suspendedAt: now,
-    },
-  );
-  await record("ORGANIZATION_SUSPENDED", userId, organizationId, ipAddress, {
-    reason,
+  const organization = await runInTransaction(async (tx) => {
+    const updated = await organizationRepository.updateStatus(
+      organizationId,
+      {
+        status: "SUSPENDED",
+        suspensionReason: reason,
+        suspendedAt: now,
+      },
+      tx,
+    );
+    await record(
+      "ORGANIZATION_SUSPENDED",
+      userId,
+      organizationId,
+      ipAddress,
+      { reason },
+      tx,
+    );
+    return updated;
   });
   return organization;
 };
@@ -119,16 +142,25 @@ const reactivate = async (
   { organizationId, userId },
   { ipAddress, now = new Date() } = {},
 ) => {
-  const organization = await organizationRepository.updateStatus(
-    organizationId,
-    {
-      status: "ACTIVE",
-      suspensionReason: null,
-      suspendedAt: null,
-    },
-  );
-  await record("ORGANIZATION_REACTIVATED", userId, organizationId, ipAddress, {
-    reactivatedAt: now.toISOString(),
+  const organization = await runInTransaction(async (tx) => {
+    const updated = await organizationRepository.updateStatus(
+      organizationId,
+      {
+        status: "ACTIVE",
+        suspensionReason: null,
+        suspendedAt: null,
+      },
+      tx,
+    );
+    await record(
+      "ORGANIZATION_REACTIVATED",
+      userId,
+      organizationId,
+      ipAddress,
+      { reactivatedAt: now.toISOString() },
+      tx,
+    );
+    return updated;
   });
   return organization;
 };
@@ -172,7 +204,7 @@ const requestDeletionCode = async (
   if (!user) throw new TokenInvalidError();
   const result = await otpService.issue({
     userId,
-    purpose: "TWO_FACTOR_DISABLE",
+    purpose: "ORG_DELETION",
     now,
   });
   if (result.issued) {
@@ -214,31 +246,35 @@ const requestDeletion = async (
     { ipAddress, now },
   );
 
-  if (user.twoFactorEnabled) {
-    if (!twoFactorCode) {
-      throw new ValidationError([
-        { field: "twoFactorCode", message: "Code 2FA requis." },
-      ]);
-    }
-    const otp = await otpService.verifyCode({
-      userId,
-      purpose: "TWO_FACTOR_DISABLE",
-      code: twoFactorCode,
-      now,
-    });
-    await otpService.consumeCode(otp.id, now);
+  if (!twoFactorCode) {
+    throw new ValidationError([
+      { field: "twoFactorCode", message: "Code 2FA requis." },
+    ]);
   }
-
-  const updated = await organizationRepository.requestDeletion(
-    organizationId,
-    now,
-  );
-  await record(
-    "ORGANIZATION_DELETION_REQUESTED",
+  const otp = await otpService.verifyCode({
     userId,
-    organizationId,
-    ipAddress,
-  );
+    purpose: "ORG_DELETION",
+    code: twoFactorCode,
+    now,
+  });
+  await otpService.consumeCode(otp.id, now);
+
+  const updated = await runInTransaction(async (tx) => {
+    const requested = await organizationRepository.requestDeletion(
+      organizationId,
+      now,
+      tx,
+    );
+    await record(
+      "ORGANIZATION_DELETION_REQUESTED",
+      userId,
+      organizationId,
+      ipAddress,
+      {},
+      tx,
+    );
+    return requested;
+  });
   return updated;
 };
 
@@ -247,15 +283,32 @@ const cancelDeletion = async (
   { ipAddress } = {},
 ) => {
   await assertOwner(organizationId, userId);
-  const organization = await organizationRepository.cancelDeletion(
-    organizationId,
-  );
-  await record(
-    "ORGANIZATION_DELETION_CANCELLED",
-    userId,
-    organizationId,
-    ipAddress,
-  );
+  const existing = await organizationRepository.findById(organizationId);
+  if (!existing) throw new NotFoundError("Organisation introuvable.");
+  if (existing.status !== "DELETION_PENDING") {
+    throw new ForbiddenError("Aucune suppression en attente.");
+  }
+  const restoredStatus = existing.suspendedAt
+    ? "SUSPENDED"
+    : existing.kycLevel > 0
+      ? "ACTIVE"
+      : "PENDING";
+  const organization = await runInTransaction(async (tx) => {
+    const restored = await organizationRepository.cancelDeletion(
+      organizationId,
+      restoredStatus,
+      tx,
+    );
+    await record(
+      "ORGANIZATION_DELETION_CANCELLED",
+      userId,
+      organizationId,
+      ipAddress,
+      {},
+      tx,
+    );
+    return restored;
+  });
   return organization;
 };
 

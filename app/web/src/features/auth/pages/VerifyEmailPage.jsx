@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { useLocation, useNavigate } from "react-router"
 
 import { OtpForm } from "@/features/auth/components/OtpForm"
@@ -12,9 +13,10 @@ export default function VerifyEmailPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const email = location.state?.email || ""
+  const [currentPassword, setCurrentPassword] = useState("")
 
   async function submit(code) {
-    await verifyEmail({ email, code })
+    await verifyEmail({ email, code, currentPassword })
     navigate("/login", { replace: true })
   }
 
@@ -46,6 +48,16 @@ export default function VerifyEmailPage() {
           onResend={resend}
           submitLabel="Vérifier"
         />
+        <label className="mt-4 block text-sm">
+          Mot de passe actuel
+          <input
+            className="mt-2 h-10 w-full rounded-md border px-3"
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(event) => setCurrentPassword(event.target.value)}
+          />
+        </label>
       </div>
     </main>
   )

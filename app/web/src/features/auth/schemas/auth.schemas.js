@@ -25,6 +25,11 @@ export const passwordRules = [
     test: (v) => v.length >= PASSWORD_MIN_LENGTH,
   },
   { id: "number", label: "Au moins un chiffre", test: (v) => /\d/.test(v) },
+  {
+    id: "bytes",
+    label: "72 octets maximum",
+    test: (v) => new TextEncoder().encode(v).length <= 72,
+  },
 ]
 
 export const registerSchema = z.object({
@@ -42,7 +47,6 @@ export const registerSchema = z.object({
     .regex(/^\+?[\d\s().-]{8,20}$/, "Numéro invalide (ex : 081 234 5678 ou +243 81 234 5678)"),
   password: z
     .string()
-    .max(72, "72 caractères maximum")
     .refine(
       (v) => passwordRules.every((rule) => rule.test(v)),
       "Le mot de passe ne respecte pas toutes les règles"

@@ -157,6 +157,7 @@ export const registerPasskey = async ({
   deviceName,
   expectedUserId,
   expectedSessionId,
+  currentPassword,
 } = {}) => {
   if (!window.PublicKeyCredential || !navigator.credentials) {
     throw browserError(
@@ -168,7 +169,9 @@ export const registerPasskey = async ({
     userId: expectedUserId,
     sessionId: expectedSessionId,
   })
-  const { challengeId, options } = await getPasskeyRegistrationOptions()
+  const { challengeId, options } = await getPasskeyRegistrationOptions({
+    currentPassword,
+  })
   await assertExpectedIdentity({
     userId: expectedUserId,
     sessionId: expectedSessionId,
@@ -230,11 +233,18 @@ export const requestDisableTwoFactor = (data) =>
 export const disableTwoFactor = (data) =>
   request("post", "/auth/2fa/disable", data)
 
-export const getPasskeyRegistrationOptions = () =>
-  request("post", "/auth/passkeys/registration/options")
+export const getPasskeyRegistrationOptions = (data) =>
+  request("post", "/auth/passkeys/registration/options", data)
 
 export const verifyPasskeyRegistration = (data) =>
   request("post", "/auth/passkeys/registration/verify", data)
+
+export const acceptInvitation = ({ organizationId, invitationId, token }) =>
+  request(
+    "post",
+    `/organizations/${organizationId}/invitations/accept`,
+    { invitationId, token },
+  )
 
 export const changePassword = (data) =>
   request("post", "/auth/change-password", data)
@@ -276,6 +286,7 @@ export const authApi = {
   disableTwoFactor,
   getPasskeyRegistrationOptions,
   verifyPasskeyRegistration,
+  acceptInvitation,
   changePassword,
   requestEmailChange,
   confirmEmailChange,

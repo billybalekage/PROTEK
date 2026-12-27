@@ -13,6 +13,12 @@ const listByUser = (userId, tx) =>
 const findByCredentialId = (credentialId, tx) =>
   db(tx).passkeyCredential.findUnique({ where: { credentialId } });
 
+const findByIdForUser = (id, userId, tx) =>
+  db(tx).passkeyCredential.findFirst({
+    where: { id, userId },
+    select: { id: true, deviceName: true },
+  });
+
 const create = (
   { userId, credentialId, publicKey, counter, transports, deviceName },
   tx,
@@ -36,4 +42,18 @@ const updateCounter = async (id, currentCounter, counter, now, tx) => {
   return count === 1;
 };
 
-module.exports = { listByUser, findByCredentialId, create, updateCounter };
+const deleteForUser = async (id, userId, tx) => {
+  const { count } = await db(tx).passkeyCredential.deleteMany({
+    where: { id, userId },
+  });
+  return count === 1;
+};
+
+module.exports = {
+  listByUser,
+  findByCredentialId,
+  findByIdForUser,
+  create,
+  updateCounter,
+  deleteForUser,
+};

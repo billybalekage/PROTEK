@@ -13,7 +13,21 @@ const registrationOptions = asyncHandler(async (req, res) => {
   const data = await passkeyService.registrationOptions({
     userId: req.auth.userId,
     sessionId: req.auth.sessionId,
-  });
+    currentPassword: req.body.currentPassword,
+  }, transport.requestContext(req));
+  res.json({ data });
+});
+
+const list = asyncHandler(async (req, res) => {
+  const data = await passkeyService.list(req.auth.userId);
+  res.json({ data });
+});
+
+const remove = asyncHandler(async (req, res) => {
+  const data = await passkeyService.remove(
+    { userId: req.auth.userId, passkeyId: req.params.id },
+    transport.requestContext(req),
+  );
   res.json({ data });
 });
 
@@ -41,6 +55,8 @@ const verifyAuthentication = asyncHandler(async (req, res) => {
 
 module.exports = {
   registrationOptions,
+  list,
+  remove,
   verifyRegistration,
   authenticationOptions,
   verifyAuthentication,

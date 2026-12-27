@@ -3,6 +3,9 @@
 const crypto = require("crypto");
 const { ipKeyGenerator, rateLimit } = require("express-rate-limit");
 const { RateLimitError } = require("../errors/http.errors");
+const { createRateLimitStore } = require("../infra/rateLimitStore");
+
+const store = createRateLimitStore();
 
 const normalizedEmail = (req) =>
   String(req.body?.email || "")
@@ -24,6 +27,7 @@ const createLimiter = ({ windowMs, limit, keyGenerator = keyByIp }) =>
     windowMs,
     limit,
     keyGenerator,
+    store,
     standardHeaders: "draft-7",
     legacyHeaders: false,
     skip: (req) =>

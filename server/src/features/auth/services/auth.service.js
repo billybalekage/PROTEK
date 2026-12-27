@@ -191,13 +191,17 @@ const signup = async (
 };
 
 const verifyEmail = async (
-  { email, code },
+  { email, code, currentPassword },
   { ipAddress, now = new Date() } = {},
 ) => {
-  const user = await userRepository.findPublicByEmail(email);
+  const user = await userRepository.findAuthByEmail(email);
   if (!user || user.status !== "PENDING_VERIFICATION") {
     throw new OtpInvalidError();
   }
+  await accountService.assertCurrentPassword(user, currentPassword, {
+    ipAddress,
+    now,
+  });
 
   const otp = await otpService.verifyCode({
     userId: user.id,
@@ -495,6 +499,10 @@ const forgotPassword = async (
   { ipAddress, now = new Date() } = {},
 ) => {
   const user = await userRepository.findPublicByEmail(email);
+  if (user?.status === "PENDING_VERIFICATION") {
+    await sendVerificationCode(user, now);
+    return { status: "VERIFICATION_PENDING" };
+  }
   if (user?.status === "ACTIVE") {
     const result = await otpService.issue({
       userId: user.id,
@@ -540,6 +548,13 @@ const resetPassword = async (
 
   await runInTransaction(async (tx) => {
     await otpService.consumeCode(otp.id, now, tx);
+    await otpService.invalidateActive(user.id, "EMAIL_CHANGE", now, tx);
+    await authChallengeRepository.consumeForUser(
+      user.id,
+      PURPOSE.LOGIN_2FA,
+      now,
+      tx,
+    );
     await userRepository.updatePasswordHash(user.id, passwordHash, tx);
     await tokenService.revokeAllSessions(user.id, { now }, tx);
     await userRepository.clearLoginFailures(user.id, tx);

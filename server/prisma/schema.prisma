@@ -106,6 +106,7 @@ enum OtpPurpose {
   EMAIL_CHANGE
   TWO_FACTOR_ENROLLMENT
   TWO_FACTOR_DISABLE
+  ORG_DELETION
 }
 
 enum AuthChallengePurpose {
@@ -209,7 +210,7 @@ model KycDocument {
   id              String          @id @default(uuid())
   organizationId  String
   type            KycDocumentType
-  encryptedFile   String
+  storageKey      String          @map("encrypted_file")
   status          KycStatus       @default(NOT_SUBMITTED)
   rejectionReason String?
   reviewerId      String?

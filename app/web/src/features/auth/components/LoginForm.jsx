@@ -23,6 +23,7 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { loginSchema } from "@/features/auth/schemas/auth.schemas"
 import { applyFieldErrors, getApiError } from "@/lib/api-error"
+import { TurnstileWidget } from "@/features/auth/components/TurnstileWidget"
 
 function GoogleIcon() {
   return (
@@ -38,6 +39,8 @@ function GoogleIcon() {
 export function LoginForm({ onLogin, onGoogle, onPasskey }) {
   const [showPassword, setShowPassword] = useState(false)
   const [capsLock, setCapsLock] = useState(false)
+  const [captchaRequired, setCaptchaRequired] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState("")
 
   const {
     register,
@@ -51,9 +54,16 @@ export function LoginForm({ onLogin, onGoogle, onPasskey }) {
 
   async function onSubmit(values) {
     try {
-      await onLogin?.(values)
+      await onLogin?.({ ...values, captchaToken: captchaRequired ? captchaToken : undefined })
     } catch (err) {
       const { code, message, details } = getApiError(err)
+
+      if (
+        code === "CAPTCHA_REQUIRED" ||
+        details?.captchaRequired === true
+      ) {
+        setCaptchaRequired(true)
+      }
 
       if (
         code === "VALIDATION_ERROR" &&
@@ -162,6 +172,10 @@ export function LoginForm({ onLogin, onGoogle, onPasskey }) {
             )}
             <FieldError errors={[errors.password]} />
           </Field>
+
+          {captchaRequired && (
+            <TurnstileWidget onToken={setCaptchaToken} />
+          )}
 
           <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? (

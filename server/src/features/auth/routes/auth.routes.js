@@ -132,7 +132,16 @@ router.post(
   "/passkeys/registration/options",
   authenticate,
   limiters.authed,
+  validate(validators.passkeyRegistrationOptions),
   passkeys.registrationOptions,
+);
+router.get("/passkeys", authenticate, limiters.authed, passkeys.list);
+router.delete(
+  "/passkeys/:id",
+  authenticate,
+  limiters.authed,
+  validate(validators.passkeyIdParam),
+  passkeys.remove,
 );
 router.post(
   "/passkeys/registration/verify",

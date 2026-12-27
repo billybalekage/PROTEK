@@ -14,6 +14,7 @@ const membershipRepository = require("../repositories/membership.repository");
 const invitationRepository = require("../repositories/invitation.repository");
 const projectRepository = require("../repositories/project.repository");
 const invitationMailer = require("./invitation.mail.service");
+const userRepository = require("../../auth/repositories/user.repository");
 
 const assertCanManage = async (organizationId, userId) => {
   const membership = await membershipRepository.findByUserAndOrg(
@@ -22,6 +23,17 @@ const assertCanManage = async (organizationId, userId) => {
   );
   if (!membership || !["OWNER", "ORG_ADMIN"].includes(membership.role)) {
     throw new ForbiddenError("Droits de gestion requis.");
+  }
+};
+
+const assertOrgWritable = async (organizationId) => {
+  const organization = await organizationRepository.findById(organizationId);
+  if (!organization) throw new NotFoundError("Organisation introuvable.");
+  if (
+    organization.status === "SUSPENDED" ||
+    organization.status === "DELETION_PENDING"
+  ) {
+    throw new ForbiddenError("Organisation en lecture seule.");
   }
 };
 
@@ -35,18 +47,19 @@ async function assertOwner(organizationId, userId) {
   }
 }
 
-function record(action, userId, organizationId, ipAddress, details = {}) {
+function record(action, userId, organizationId, ipAddress, details = {}, tx) {
   return audit.record({
     action,
     userId,
     organizationId,
     ipAddress,
     details: { organizationId, ...details },
-  });
+  }, tx);
 }
 
 async function invite({ organizationId, userId, email, role }, { ipAddress, now = new Date() } = {}) {
   await assertCanManage(organizationId, userId);
+  await assertOrgWritable(organizationId);
   const organization = await organizationRepository.findById(organizationId);
   if (!organization) throw new NotFoundError("Organisation introuvable.");
   const subscription = await organizationRepository.findSubscription(
@@ -64,18 +77,21 @@ async function invite({ organizationId, userId, email, role }, { ipAddress, now 
   }
 
   const token = generateOpaqueToken();
-  const invitation = await invitationRepository.create({
-    organizationId,
-    email,
-    role,
-    tokenHash: sha256(token),
-    expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-    invitedById: userId,
-  });
-  await record("MEMBER_INVITED", userId, organizationId, ipAddress, {
-    invitationId: invitation.id,
-    email,
-    role,
+  const invitation = await runInTransaction(async (tx) => {
+    const created = await invitationRepository.create({
+      organizationId,
+      email,
+      role,
+      tokenHash: sha256(token),
+      expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+      invitedById: userId,
+    }, tx);
+    await record("MEMBER_INVITED", userId, organizationId, ipAddress, {
+      invitationId: created.id,
+      email,
+      role,
+    }, tx);
+    return created;
   });
   await invitationMailer.sendInvitation({
     email,
@@ -88,6 +104,7 @@ async function invite({ organizationId, userId, email, role }, { ipAddress, now 
 };
 
 async function accept({ organizationId, userId, invitationId, token }, { ipAddress, now = new Date() } = {}) {
+  await assertOrgWritable(organizationId);
   const invitation = await invitationRepository.findActive(
     invitationId,
     organizationId,
@@ -96,38 +113,93 @@ async function accept({ organizationId, userId, invitationId, token }, { ipAddre
   if (!invitation || invitation.tokenHash !== sha256(token)) {
     throw new NotFoundError("Invitation invalide ou expirée.");
   }
+  const user = await userRepository.findAuthById(userId);
+  if (!user || user.email.toLowerCase() !== invitation.email.toLowerCase()) {
+    throw new ForbiddenError(
+      "Cette invitation appartient à une autre adresse e-mail.",
+    );
+  }
   await runInTransaction(async (tx) => {
+    const accepted = await invitationRepository.updateStatusIfPending(
+      invitation.id,
+      organizationId,
+      now,
+      tx,
+    );
+    if (!accepted) {
+      throw new NotFoundError("Invitation invalide ou expirée.");
+    }
+    const subscription = await organizationRepository.findSubscription(
+      organizationId,
+      tx,
+    );
+    const members = await membershipRepository.listByOrganization(
+      organizationId,
+      tx,
+    );
+    if (
+      subscription &&
+      members.filter(({ blockedAt }) => !blockedAt).length >=
+        subscription.seatCount
+    ) {
+      throw new ValidationError([
+        { field: "email", message: "Tous les sièges sont utilisés." },
+      ]);
+    }
     await membershipRepository.create(
       userId,
       organizationId,
       invitation.role,
       tx,
     );
-    await invitationRepository.updateStatus(invitation.id, "ACCEPTED", tx);
-  });
-  await record("MEMBER_INVITATION_ACCEPTED", userId, organizationId, ipAddress, {
-    invitationId,
+    await record(
+      "MEMBER_INVITATION_ACCEPTED",
+      userId,
+      organizationId,
+      ipAddress,
+      { invitationId },
+      tx,
+    );
   });
   return { organizationId, role: invitation.role };
 };
 
 async function changeRole({ organizationId, userId, memberId, role }, { ipAddress } = {}) {
   await assertCanManage(organizationId, userId);
-  const updated = await membershipRepository.updateRole(
+  await assertOrgWritable(organizationId);
+  const target = await membershipRepository.findAnyByUserAndOrg(
+    memberId,
     organizationId,
-    memberId,
-    role,
   );
-  await record("MEMBER_ROLE_CHANGED", userId, organizationId, ipAddress, {
-    memberId,
-    role,
+  if (!target) throw new NotFoundError("Membre introuvable.");
+  if (target.role === "OWNER" || role === "OWNER") {
+    throw new ForbiddenError(
+      "Le rôle OWNER ne peut être modifié. Utilisez un transfert de propriété.",
+    );
+  }
+  const updated = await runInTransaction(async (tx) => {
+    const changed = await membershipRepository.updateRole(
+      organizationId,
+      memberId,
+      role,
+      tx,
+    );
+    await record(
+      "MEMBER_ROLE_CHANGED",
+      userId,
+      organizationId,
+      ipAddress,
+      { memberId, role },
+      tx,
+    );
+    return changed;
   });
   return updated;
 };
 
 async function remove({ organizationId, userId, memberId }, { ipAddress } = {}) {
   await assertCanManage(organizationId, userId);
-  const target = await membershipRepository.findByUserAndOrg(
+  const target = await membershipRepository.findAnyByUserAndOrg(
     memberId,
     organizationId,
   );
@@ -135,16 +207,23 @@ async function remove({ organizationId, userId, memberId }, { ipAddress } = {}) 
   if (target.role === "OWNER") {
     throw new ForbiddenError("Le Propriétaire doit transférer la propriété.");
   }
-  await membershipRepository.remove(organizationId, memberId);
-  await record("MEMBER_REMOVED", userId, organizationId, ipAddress, {
-    memberId,
+  await runInTransaction(async (tx) => {
+    await membershipRepository.remove(organizationId, memberId, tx);
+    await record(
+      "MEMBER_REMOVED",
+      userId,
+      organizationId,
+      ipAddress,
+      { memberId },
+      tx,
+    );
   });
   return { removed: true };
 };
 
 async function block({ organizationId, userId, memberId, reason }, { ipAddress, now = new Date() } = {}) {
   await assertCanManage(organizationId, userId);
-  const target = await membershipRepository.findByUserAndOrg(
+  const target = await membershipRepository.findAnyByUserAndOrg(
     memberId,
     organizationId,
   );
@@ -152,75 +231,127 @@ async function block({ organizationId, userId, memberId, reason }, { ipAddress, 
   if (target.role === "OWNER") {
     throw new ForbiddenError("Le Propriétaire ne peut pas être bloqué.");
   }
-  const updated = await membershipRepository.block(organizationId, memberId, {
-    blockedAt: now,
-    blockedReason: reason,
-    blockedById: userId,
-  });
-  await record("MEMBER_BLOCKED", userId, organizationId, ipAddress, {
-    memberId,
-    reason,
+  const updated = await runInTransaction(async (tx) => {
+    const blocked = await membershipRepository.block(
+      organizationId,
+      memberId,
+      {
+        blockedAt: now,
+        blockedReason: reason,
+        blockedById: userId,
+      },
+      tx,
+    );
+    await record(
+      "MEMBER_BLOCKED",
+      userId,
+      organizationId,
+      ipAddress,
+      { memberId, reason },
+      tx,
+    );
+    return blocked;
   });
   return updated;
 };
 
 async function reassignProjects({ organizationId, userId, memberId, projectIds, targetUserId }, { ipAddress } = {}) {
   await assertCanManage(organizationId, userId);
+  const target = await membershipRepository.findAnyByUserAndOrg(
+    targetUserId,
+    organizationId,
+  );
+  if (!target || target.blockedAt) {
+    throw new ForbiddenError("La cible doit être un membre actif.");
+  }
   let count = 0;
   await runInTransaction(async (tx) => {
     for (const projectId of projectIds) {
       const result = await projectRepository.reassignToUser(
         organizationId,
         projectId,
+        memberId,
         targetUserId,
         tx,
       );
       count += result.count;
     }
+    await record(
+      "MEMBER_PROJECTS_REASSIGNED",
+      userId,
+      organizationId,
+      ipAddress,
+      { memberId, targetUserId, count },
+      tx,
+    );
   });
-  await record(
-    "MEMBER_PROJECTS_REASSIGNED",
-    userId,
-    organizationId,
-    ipAddress,
-    { memberId, targetUserId, count },
-  );
   return { count };
 };
 
 async function transferOwner({ organizationId, userId, nextOwnerId }, { ipAddress } = {}) {
   await assertOwner(organizationId, userId);
-  const result = await membershipRepository.transferOwner(
-    organizationId,
-    userId,
-    nextOwnerId,
-  );
-  await record(
-    "ORGANIZATION_OWNER_TRANSFERRED",
-    userId,
-    organizationId,
-    ipAddress,
-    { nextOwnerId },
-  );
+  await assertOrgWritable(organizationId);
+  const result = await runInTransaction(async (tx) => {
+    const nextOwner = await membershipRepository.findAnyByUserAndOrg(
+      nextOwnerId,
+      organizationId,
+      tx,
+    );
+    if (!nextOwner || nextOwner.blockedAt) {
+      throw new ForbiddenError("Le nouveau propriétaire doit être un membre actif.");
+    }
+    const transferred = await membershipRepository.transferOwner(
+      organizationId,
+      userId,
+      nextOwnerId,
+      tx,
+    );
+    await record(
+      "ORGANIZATION_OWNER_TRANSFERRED",
+      userId,
+      organizationId,
+      ipAddress,
+      { nextOwnerId },
+      tx,
+    );
+    return transferred;
+  });
   return result;
 };
 
 async function adminTransferOwner({ organizationId, userId, nextOwnerId }, { ipAddress } = {}) {
-  const members = await membershipRepository.listByOrganization(organizationId);
-  const currentOwner = members.find(({ role }) => role === "OWNER");
-  if (!currentOwner) throw new NotFoundError("Propriétaire introuvable.");
-  const result = await membershipRepository.transferOwner(
-    organizationId,
-    currentOwner.userId,
-    nextOwnerId,
-  );
-  await record(
-    "ORGANIZATION_OWNER_REASSIGNED_BY_PROTEK",
-    userId,
-    organizationId,
-    ipAddress,
-    { nextOwnerId },
-  );
+  await assertOrgWritable(organizationId);
+  const result = await runInTransaction(async (tx) => {
+    const members = await membershipRepository.listByOrganization(
+      organizationId,
+      tx,
+    );
+    const currentOwner = members.find(({ role }) => role === "OWNER");
+    if (!currentOwner) throw new NotFoundError("Propriétaire introuvable.");
+    const nextOwner = await membershipRepository.findAnyByUserAndOrg(
+      nextOwnerId,
+      organizationId,
+      tx,
+    );
+    if (!nextOwner || nextOwner.blockedAt) {
+      throw new ForbiddenError("Le nouveau propriétaire doit être un membre actif.");
+    }
+    const transferred = await membershipRepository.transferOwner(
+      organizationId,
+      currentOwner.userId,
+      nextOwnerId,
+      tx,
+    );
+    await record(
+      "ORGANIZATION_OWNER_REASSIGNED_BY_PROTEK",
+      userId,
+      organizationId,
+      ipAddress,
+      { nextOwnerId },
+      tx,
+    );
+    return transferred;
+  });
   return result;
 };
 

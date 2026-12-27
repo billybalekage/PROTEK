@@ -11,6 +11,9 @@ jest.mock("../repositories/passkey.repository");
 jest.mock("../services/auth.service", () => ({
   completeAuthenticatedLogin: jest.fn(),
 }));
+jest.mock("../services/account.service", () => ({
+  assertCurrentPassword: jest.fn(),
+}));
 jest.mock("../providers/webauthn.provider");
 jest.mock("../providers/hash.provider", () => ({
   generateOpaqueToken: jest.fn(),
@@ -49,7 +52,11 @@ describe("passkey enrollment", () => {
 
     await expect(
       service.registrationOptions(
-        { userId: user.id, sessionId: "session-1" },
+        {
+          userId: user.id,
+          sessionId: "session-1",
+          currentPassword: "CurrentPassword1",
+        },
         { now: NOW },
       ),
     ).resolves.toEqual({

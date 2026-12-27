@@ -19,6 +19,17 @@ const assertCanManage = async (organizationId, userId) => {
   }
 };
 
+const assertOrgWritable = async (organizationId) => {
+  const organization = await organizationRepository.findById(organizationId);
+  if (!organization) throw new NotFoundError("Organisation introuvable.");
+  if (
+    organization.status === "SUSPENDED" ||
+    organization.status === "DELETION_PENDING"
+  ) {
+    throw new ForbiddenError("Organisation en lecture seule.");
+  }
+};
+
 async function getOrganization({ organizationId, userId }) {
   const membership = await membershipRepository.findByUserAndOrg(
     userId,
@@ -30,18 +41,19 @@ async function getOrganization({ organizationId, userId }) {
   return { ...organization, role: membership.role };
 };
 
-async function record(action, userId, organizationId, ipAddress, details = {}) {
+async function record(action, userId, organizationId, ipAddress, details = {}, tx) {
   return audit.record({
     action,
     userId,
     organizationId,
     ipAddress,
     details: { organizationId, ...details },
-  });
+  }, tx);
 };
 
 async function updateSettings({ organizationId, userId, ...data }, { ipAddress } = {}) {
   await assertCanManage(organizationId, userId);
+  await assertOrgWritable(organizationId);
   const organization = await organizationRepository.updateSettings(
     organizationId,
     data,
@@ -55,6 +67,7 @@ const createNetworkProfile = async (
   { ipAddress } = {},
 ) => {
   await assertCanManage(organizationId, userId);
+  await assertOrgWritable(organizationId);
   const profile = await organizationRepository.createNetworkProfile({
     organizationId,
     name,
@@ -82,6 +95,7 @@ const createCatalog = async (
   { ipAddress } = {},
 ) => {
   await assertCanManage(organizationId, userId);
+  await assertOrgWritable(organizationId);
   const catalog = await organizationRepository.createCatalog({
     organizationId,
     componentType,
@@ -118,10 +132,34 @@ const changeValidation = async (
   ) {
     throw new ForbiddenError("Organisation en lecture seule.");
   }
+  const project = await projectRepository.findValidationById(
+    organizationId,
+    projectId,
+  );
+  if (!project) throw new NotFoundError("Projet introuvable.");
+  const expectedNextStatus =
+    project.validationStatus === "DRAFT"
+      ? "PENDING_REVIEW"
+      : project.validationStatus === "PENDING_REVIEW"
+        ? "VALIDATED"
+        : null;
+  if (status !== expectedNextStatus) {
+    throw new ValidationError([
+      {
+        field: "status",
+        message: "La transition de validation est invalide.",
+      },
+    ]);
+  }
+  if (status === "VALIDATED" && project.userId === userId) {
+    throw new ForbiddenError(
+      "Le créateur du projet ne peut pas le valider.",
+    );
+  }
   if (
     organization.doubleControl &&
     status === "VALIDATED" &&
-    membership.role !== "ORG_ADMIN"
+    !["OWNER", "ORG_ADMIN"].includes(membership.role)
   ) {
     throw new ForbiddenError("Une double validation est requise.");
   }
@@ -130,6 +168,7 @@ const changeValidation = async (
     const updated = await projectRepository.updateValidation(
       organizationId,
       projectId,
+      project.validationStatus,
       {
         validationStatus: status,
         validatedAt: status === "VALIDATED" ? now : null,
@@ -147,11 +186,14 @@ const changeValidation = async (
       },
       tx,
     );
-  });
-  await record("PROJECT_VALIDATION_CHANGED", userId, organizationId, ipAddress, {
-    projectId,
-    status,
-    reason,
+    await record(
+      "PROJECT_VALIDATION_CHANGED",
+      userId,
+      organizationId,
+      ipAddress,
+      { projectId, status, reason },
+      tx,
+    );
   });
   return { projectId, status };
 };
@@ -160,24 +202,31 @@ const updateSubscription = async (
   { organizationId, userId, status, seatCount, trialEndsAt, currentPeriodEnd },
   { ipAddress } = {},
 ) => {
-  await assertCanManage(organizationId, userId);
   if (seatCount < 1) {
     throw new ValidationError([
       { field: "seatCount", message: "Au moins un siège est requis." },
     ]);
   }
-  const subscription = await organizationRepository.upsertSubscription(
-    organizationId,
-    {
-      status,
-      seatCount,
-      trialEndsAt: trialEndsAt ? new Date(trialEndsAt) : null,
-      currentPeriodEnd: currentPeriodEnd ? new Date(currentPeriodEnd) : null,
-    },
-  );
-  await record("SUBSCRIPTION_UPDATED", userId, organizationId, ipAddress, {
-    status,
-    seatCount,
+  const subscription = await runInTransaction(async (tx) => {
+    const updated = await organizationRepository.upsertSubscription(
+      organizationId,
+      {
+        status,
+        seatCount,
+        trialEndsAt: trialEndsAt ? new Date(trialEndsAt) : null,
+        currentPeriodEnd: currentPeriodEnd ? new Date(currentPeriodEnd) : null,
+      },
+      tx,
+    );
+    await record(
+      "SUBSCRIPTION_UPDATED",
+      userId,
+      organizationId,
+      ipAddress,
+      { status, seatCount },
+      tx,
+    );
+    return updated;
   });
   return subscription;
 };
@@ -186,7 +235,6 @@ const createInvoice = async (
   { organizationId, userId, amount, currency, dueAt },
   { ipAddress } = {},
 ) => {
-  await assertCanManage(organizationId, userId);
   const invoice = await organizationRepository.createInvoice({
     organizationId,
     amount,

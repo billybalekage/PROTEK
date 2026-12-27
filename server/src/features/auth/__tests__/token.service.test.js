@@ -111,6 +111,7 @@ describe("rotateRefreshToken", () => {
     );
     expect(auditRepository.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "REFRESH_REUSE_DETECTED" }),
+      undefined,
     );
   });
 

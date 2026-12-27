@@ -193,6 +193,19 @@ const twoFactorDisabled = ({ fullName }) => ({
   text: `${greeting(fullName)}\n\nLa double authentification de votre compte a été désactivée. Si ce n'est pas vous, changez votre mot de passe et révoquez vos autres sessions.\n${brand.supportEmail}`,
 });
 
+const passkeyRemoved = ({ fullName, deviceName }) => ({
+  subject: "Clé d'accès supprimée",
+  html: renderLayout({
+    preheader: "Une clé d'accès a été supprimée",
+    bodyHtml:
+      paragraph(`Bonjour ${escapeHtml(fullName)},`) +
+      paragraph(
+        `La clé d'accès ${escapeHtml(deviceName || "sans nom")} a été supprimée de votre compte.`,
+      ),
+  }),
+  text: `Bonjour ${fullName},\n\nLa clé d'accès ${deviceName || "sans nom"} a été supprimée de votre compte.`,
+});
+
 module.exports = {
   emailVerification,
   passwordReset,
@@ -203,4 +216,5 @@ module.exports = {
   emailChanged,
   twoFactorCode,
   twoFactorDisabled,
+  passkeyRemoved,
 };

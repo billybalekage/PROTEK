@@ -18,7 +18,7 @@ const schema = Joi.object({
     .default("development"),
   HOST: Joi.string().default("0.0.0.0"),
   PORT: Joi.number().port().default(5000),
-  TRUST_PROXY: Joi.boolean().default(false),
+  TRUST_PROXY: Joi.number().integer().min(0).max(5).default(0),
 
   DATABASE_URL: Joi.string()
     .uri({ scheme: ["postgresql", "postgres"] })
@@ -28,8 +28,11 @@ const schema = Joi.object({
   JWT_ISSUER: Joi.string().default("protek_apis"),
   JWT_AUDIENCE: Joi.string().default("protek_clients"),
   JWT_TTL_SECONDS: Joi.number().integer().positive().default(900),
+  API_PREFIX: Joi.string().pattern(/^\/[a-z0-9/_-]*$/i).default("/api/v1"),
   REFRESH_TTL_DAY: Joi.number().integer().positive().default(30),
+  REFRESH_REUSE_GRACE_MS: Joi.number().integer().min(2000).max(3000).default(2500),
   BCRYPTROUNDS: Joi.number().integer().min(10).max(15).default(12),
+  OTP_HMAC_SECRET: Joi.string().min(32).empty("").optional(),
 
   // Liste d'origines séparées
   CORS_ORIGINS: Joi.string().required(),
@@ -50,7 +53,23 @@ const schema = Joi.object({
 
   SWAGGER_ENABLED: Joi.boolean().default(false),
   API_PUBLIC_URL: Joi.string().uri().default("http://localhost:5000"),
-  PROTEK_ADMIN_KEY: Joi.string().min(32).optional(),
+  PROTEK_ADMIN_KEY: Joi.string().min(32).empty("").optional(),
+  PROTEK_ADMIN_ID: Joi.string().min(3).max(100).empty("").optional(),
+  PROTEK_ADMIN_MFA_SECRET: Joi.string().min(32).empty("").optional(),
+  CAPTCHA_DRIVER: Joi.string().valid("none", "turnstile").default("none"),
+  CAPTCHA_SECRET: Joi.string().empty("").optional(),
+  GOOGLE_CLIENT_ID: Joi.string().empty("").optional(),
+  WEBAUTHN_RP_NAME: Joi.string().default("PROTEK"),
+  WEBAUTHN_RP_ID: Joi.string().default("localhost"),
+  WEBAUTHN_ORIGINS: Joi.string().default("http://localhost:5173"),
+  COOKIE_SAMESITE: Joi.string().valid("strict", "lax", "none").default("strict"),
+  COOKIE_DOMAIN: Joi.string().empty("").optional(),
+  REDIS_URL: Joi.string()
+    .uri({ scheme: ["redis", "rediss"] })
+    .empty("")
+    .optional(),
+  KYC_ENCRYPTION_KEY: Joi.string().base64().empty("").optional(),
+  KYC_STORAGE_DIR: Joi.string().default("./storage/kyc"),
 }).unknown(true); // tolère les variables système
 
 const { value, error } = schema.validate(process.env, { abortEarly: false });
@@ -81,6 +100,12 @@ const env = Object.freeze({
   swaggerEnabled: value.SWAGGER_ENABLED,
   apiPublicUrl: value.API_PUBLIC_URL,
   protekAdminKey: value.PROTEK_ADMIN_KEY,
+  protekAdminId: value.PROTEK_ADMIN_ID,
+  protekAdminMfaSecret: value.PROTEK_ADMIN_MFA_SECRET,
+  apiPrefix: value.API_PREFIX,
+  redisUrl: value.REDIS_URL,
+  kycEncryptionKey: value.KYC_ENCRYPTION_KEY,
+  kycStorageDir: value.KYC_STORAGE_DIR,
 
   db: Object.freeze({
     url: value.DATABASE_URL,

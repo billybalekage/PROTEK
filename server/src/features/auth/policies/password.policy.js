@@ -34,6 +34,13 @@ const evaluatePassword = (password, context = {}) => {
     add('NO_DIGIT', 'Le mot de passe doit contenir au moins un chiffre.');
   }
 
+  if (Buffer.byteLength(password, "utf8") > cfg.maxLength) {
+    add(
+      "TOO_LONG_BYTES",
+      `Le mot de passe ne doit pas dépasser ${cfg.maxLength} octets UTF-8.`,
+    );
+  }
+
   const { lower, base } = normalizeForCommonCheck(password);
   if (COMMON_PASSWORDS.has(lower) || COMMON_PASSWORDS.has(base)) {
     add('TOO_COMMON', 'Ce mot de passe est trop courant. Choisissez-en un plus original.');

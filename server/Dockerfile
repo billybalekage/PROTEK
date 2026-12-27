@@ -1,4 +1,4 @@
-FROM node:20-slim AS dependencies
+FROM node:24-slim AS dependencies
 
 WORKDIR /app
 
@@ -9,7 +9,7 @@ COPY prisma ./prisma
 RUN npx prisma generate
 RUN npm prune --omit=dev --ignore-scripts
 
-FROM node:20-slim AS runtime
+FROM node:24-slim AS runtime
 
 ENV NODE_ENV=production
 

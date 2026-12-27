@@ -78,6 +78,7 @@ test("creates an organization and assigns OWNER to its creator", async () => {
         role: "OWNER",
       }),
     }),
+    {},
   );
 });
 

@@ -37,7 +37,11 @@ const getOrganization = asyncHandler(async (req, res) => {
 
 const decideKyc = asyncHandler(async (req, res) => {
   const data = await policy.decideKyc(
-    { ...req.body, organizationId: req.params.organizationId },
+    {
+      ...req.body,
+      organizationId: req.params.organizationId,
+      userId: req.auth.userId,
+    },
     context(req),
   );
   res.json({ data });

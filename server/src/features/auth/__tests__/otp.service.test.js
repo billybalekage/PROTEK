@@ -1,8 +1,12 @@
 "use strict";
 
+jest.mock("../../../shared/infra/prisma", () => ({
+  runInTransaction: jest.fn((callback) => callback({})),
+}));
 jest.mock("../repositories/otp.repository");
 
 const otpRepository = require("../repositories/otp.repository");
+const { runInTransaction } = require("../../../shared/infra/prisma");
 const { hmacOtp } = require("../providers/hash.provider");
 const service = require("../services/otp.service");
 
@@ -15,6 +19,7 @@ const base = {
 
 beforeEach(() => {
   jest.resetAllMocks();
+  runInTransaction.mockImplementation((callback) => callback({}));
   otpRepository.findLastCreatedAt.mockResolvedValue(null);
   otpRepository.countCreatedSince.mockResolvedValue(0);
   otpRepository.consume.mockResolvedValue(true);
@@ -41,6 +46,7 @@ describe("OTP issue and rate limits", () => {
       base.userId,
       base.purpose,
       NOW,
+      {},
     );
   });
 

@@ -111,6 +111,7 @@ export default function AccountPage() {
         deviceName: "Navigateur",
         expectedUserId: user?.id,
         expectedSessionId: sessionId,
+        currentPassword,
       }),
     )
   }

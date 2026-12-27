@@ -5,6 +5,7 @@ const validators = require("../validators/organization.validators");
 const operationsValidators = require("../validators/organization.operations.validators");
 const requirePlatformAdmin = require("../../../shared/middleware/requirePlatformAdmin");
 const organization = require("../controllers/organization.controller");
+const limiters = require("./organization.limiters");
 
 router.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -93,12 +94,14 @@ router.post(
 router.post(
   "/:organizationId/invitations",
   authenticate,
+  limiters.invitation,
   validate(operationsValidators.invite),
   organization.invite,
 );
 router.post(
   "/:organizationId/invitations/accept",
   authenticate,
+  limiters.invitationAccept,
   validate(operationsValidators.acceptInvitation),
   organization.acceptInvitation,
 );
@@ -164,13 +167,15 @@ router.post(
 );
 router.put(
   "/:organizationId/billing/subscription",
-  authenticate,
+  requirePlatformAdmin,
+  limiters.billing,
   validate(operationsValidators.subscription),
   organization.updateSubscription,
 );
 router.post(
   "/:organizationId/billing/invoices",
-  authenticate,
+  requirePlatformAdmin,
+  limiters.billing,
   validate(operationsValidators.invoice),
   organization.createInvoice,
 );

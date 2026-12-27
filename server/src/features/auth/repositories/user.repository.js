@@ -89,7 +89,11 @@ const updateEmail = async (userId, newEmail, now, tx) => {
   try {
     return await db(tx).user.update({
       where: { id: userId },
-      data: { email: normalizeEmail(newEmail), emailVerifiedAt: now },
+      data: {
+        email: normalizeEmail(newEmail),
+        emailVerifiedAt: now,
+        googleId: null,
+      },
       select: PUBLIC_SELECT,
     });
   } catch (err) {

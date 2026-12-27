@@ -37,4 +37,17 @@ async function updateStatus(id, status, tx) {
   });
 }
 
-module.exports = { create, findActive, updateStatus };
+async function updateStatusIfPending(id, organizationId, now, tx) {
+  const { count } = await db(tx).invitation.updateMany({
+    where: {
+      id,
+      organizationId,
+      status: "PENDING",
+      expiresAt: { gt: now },
+    },
+    data: { status: "ACCEPTED" },
+  });
+  return count === 1;
+}
+
+module.exports = { create, findActive, updateStatus, updateStatusIfPending };

@@ -8,6 +8,7 @@ jest.mock("../features/auth/repositories/session.repository", () => ({
   findActiveById: jest.fn().mockResolvedValue({
     id: "session-1",
     userId: "user-1",
+    user: { status: "ACTIVE" },
   }),
 }));
 
@@ -22,6 +23,7 @@ describe("API application", () => {
     sessionRepo.findActiveById.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
+      user: { status: "ACTIVE" },
     });
   });
 

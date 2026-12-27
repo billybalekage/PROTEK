@@ -1,10 +1,12 @@
 "use strict";
 
 const http = require("http");
+const { clearInterval, setInterval } = require("timers");
 const { env } = require("./src/config/env");
 const logger = require("./src/config/logger");
 const { connectDatabase, disconnectDatabase } = require("./src/config/db");
 const app = require("./src/app/app");
+const { purgeExpiredAuth } = require("./src/shared/infra/purgeExpiredAuth");
 
 const server = http.createServer(app);
 
@@ -15,6 +17,7 @@ server.requestTimeout = 60 * 1000;
 
 // --- Arrêt propre -------------------------------------------------------
 let shuttingDown = false;
+let purgeTimer;
 
 const FORCE_CLOSE_CONNECTIONS_MS = 8 * 1000; // coupe les requêtes encore actives
 const FORCE_EXIT_MS = 10 * 1000;             // arrêt du process en dernier recours
@@ -23,6 +26,7 @@ function shutdown(reason, exitCode = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
   app.locals.shuttingDown = true;
+  if (purgeTimer) clearInterval(purgeTimer);
   logger.info(`Arrêt en cours (${reason})...`);
 
   // Dernier recours : arrêt forcé du process
@@ -77,6 +81,13 @@ process.on("uncaughtException", (err) => {
 async function bootstrap() {
   try {
     await connectDatabase(); // bloque le démarrage si la DB est injoignable
+    await purgeExpiredAuth();
+    purgeTimer = setInterval(() => {
+      purgeExpiredAuth().catch((err) =>
+        logger.error({ err }, "Échec de la purge des données d'authentification"),
+      );
+    }, 24 * 60 * 60 * 1000);
+    purgeTimer.unref();
 
     server.listen(env.port, env.host, () => {
       logger.info(

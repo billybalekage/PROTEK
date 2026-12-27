@@ -3,9 +3,9 @@
 const auditRepository = require("./audit.repository");
 const logger = require("../../config/logger");
 
-const record = async (entry) => {
+const record = async (entry, tx) => {
   try {
-    await auditRepository.record(entry);
+    await auditRepository.record(entry, tx);
   } catch (err) {
     logger.error(
       {
@@ -15,6 +15,7 @@ const record = async (entry) => {
       },
       "Échec d'écriture du journal d'audit",
     );
+    throw err;
   }
 };
 

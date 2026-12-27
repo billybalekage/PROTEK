@@ -127,7 +127,7 @@ const rotateRefreshToken = async (
       reuseAgeMs <= refreshConfig.reuseGraceMs &&
       known.expiresAt > now;
 
-    if (withinGrace) {
+    if (withinGrace && known.revokedAt === null) {
       await refreshRepository.revokeFamily(known.familyId, now, tx);
       return reissueFrom(known, now, tx);
     }

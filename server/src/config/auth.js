@@ -35,7 +35,10 @@ module.exports = Object.freeze({
   refreshToken: {
     ttlMs: toInt(refreshTtlDays, 30) * DAY,
     bytes: 48,
-    reuseGraceMs: toInt(process.env.REFRESH_REUSE_GRACE_MS, 10 * 1000),
+    reuseGraceMs: Math.min(
+      3000,
+      Math.max(2000, toInt(process.env.REFRESH_REUSE_GRACE_MS, 2500)),
+    ),
     revokeAllSessionsOnReuse:
       process.env.REFRESH_REVOKE_ALL_ON_REUSE === "true",
   },
@@ -68,7 +71,10 @@ module.exports = Object.freeze({
   webauthn: {
     rpName: process.env.WEBAUTHN_RP_NAME || "PROTEK",
     rpID: process.env.WEBAUTHN_RP_ID || "localhost",
-    origins: (process.env.WEBAUTHN_ORIGINS || "http://localhost:3000")
+    origins: (
+      process.env.WEBAUTHN_ORIGINS ||
+      "http://localhost:3000,http://localhost:5173"
+    )
       .split(",")
       .map((origin) => origin.trim())
       .filter(Boolean),

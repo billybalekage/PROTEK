@@ -18,12 +18,18 @@ const dispatch = (to, template, kind) =>
 const sendInvitation = ({
   email,
   organizationName,
+  organizationId,
   invitationId,
   token,
 }) =>
   dispatch(
     email,
-    mails.invitation({ organizationName, invitationId, token }),
+    mails.invitation({
+      organizationName,
+      organizationId,
+      invitationId,
+      token,
+    }),
     "organization_invitation",
   );
 

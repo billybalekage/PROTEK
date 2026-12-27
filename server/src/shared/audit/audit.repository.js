@@ -11,11 +11,14 @@ const record = (
   db(tx).auditLog.create({
     data: {
       action,
-      userId: userId || null,
+      userId: userId && userId !== "PROTEK_ADMIN" ? userId : null,
       projectId: projectId || null,
       organizationId: organizationId || null,
       ipAddress: ipAddress || null,
-      details: details || undefined,
+      details:
+        userId === "PROTEK_ADMIN"
+          ? { ...(details || {}), actor: "PROTEK_ADMIN" }
+          : details || undefined,
     },
     select: { id: true },
   });

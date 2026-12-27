@@ -35,18 +35,20 @@ async function createOrganization(
       organization.id,
       tx,
     );
+    await audit.record(
+      {
+        action: "ORGANIZATION_CREATED",
+        userId,
+        ipAddress,
+        details: {
+          organizationId: organization.id,
+          role: membership.role,
+          createdAt: now.toISOString(),
+        },
+      },
+      tx,
+    );
     return { organization, membership };
-  });
-
-  await audit.record({
-    action: "ORGANIZATION_CREATED",
-    userId,
-    ipAddress,
-    details: {
-      organizationId: result.organization.id,
-      role: result.membership.role,
-      createdAt: now.toISOString(),
-    },
   });
 
   return {

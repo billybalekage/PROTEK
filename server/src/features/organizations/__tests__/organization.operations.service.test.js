@@ -25,6 +25,11 @@ beforeEach(() => {
     doubleControl: false,
   });
   projectRepository.updateValidation.mockResolvedValue({ count: 1 });
+  projectRepository.findValidationById.mockResolvedValue({
+    validationStatus: "PENDING_REVIEW",
+    userId: "creator-1",
+    validatedById: null,
+  });
   projectRepository.createValidationEvent.mockResolvedValue({ id: "event-1" });
 });
 
@@ -55,6 +60,7 @@ test("records a project validation change in the organization", async () => {
   expect(projectRepository.updateValidation).toHaveBeenCalledWith(
     "org-1",
     "project-1",
+    "PENDING_REVIEW",
     expect.objectContaining({
       validationStatus: "VALIDATED",
       validatedById: "user-1",

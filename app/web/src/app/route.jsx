@@ -28,14 +28,13 @@ export const router = createBrowserRouter([
   { path: "/reset-password/:token", element: <ResetPasswordPage /> },
   { path: "/verify-email", element: <VerifyEmailPage /> },
   { path: "/verify-email/:token", element: <VerifyEmailPage /> },
-  { path: "/accept-invitation", element: <AcceptInvitationPage /> },
-  { path: "/accept-invitation/:token", element: <AcceptInvitationPage /> },
   { path: "/two-factor", element: <TwoFactorPage /> },
 
   // --- Application (navbar + sidebar) ---
   {
     element: <ProtectedRoute />,
     children: [
+      { path: "/accept-invitation", element: <AcceptInvitationPage /> },
       {
         element: <AppLayout />,
         children: [

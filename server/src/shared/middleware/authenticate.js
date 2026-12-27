@@ -10,7 +10,9 @@ const getBearerToken = (req) => {
 
 const authenticate = async (req, _res, next) => {
   const token = getBearerToken(req);
-  if (!token) return next(new TokenInvalidError());
+  if (!token) {
+    return next(new TokenInvalidError("Authentification requise."));
+  }
 
   try {
     req.auth = await authenticateAccessToken(token);

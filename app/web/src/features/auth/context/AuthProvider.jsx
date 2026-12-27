@@ -14,6 +14,18 @@ import { clearAccessToken } from "@/lib/store"
 
 export const AuthContext = createContext(null)
 const LOCAL_LOGOUT_FLAG = "protek_local_logout"
+const NETWORK_TIMEOUT_MS = 5000
+
+const getMeWithTimeout = () =>
+  Promise.race([
+    getMe(),
+    new Promise((_, reject) =>
+      setTimeout(
+        () => reject(new Error("Délai de connexion dépassé")),
+        NETWORK_TIMEOUT_MS,
+      ),
+    ),
+  ])
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -56,7 +68,7 @@ export function AuthProvider({ children }) {
       }
     }
 
-    getMe()
+    getMeWithTimeout()
       .then((result) => {
         if (active && generation === requestGeneration.current) {
           setUser(result?.user ?? null)
@@ -85,8 +97,6 @@ export function AuthProvider({ children }) {
     try {
       await logoutRequest()
       sessionStorage.removeItem(LOCAL_LOGOUT_FLAG)
-    } catch {
-      sessionStorage.setItem(LOCAL_LOGOUT_FLAG, "1")
     } finally {
       clearAccessToken()
       setUser(null)

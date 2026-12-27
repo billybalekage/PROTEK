@@ -12,12 +12,15 @@ const paragraph = (html) =>
 
 const invitation = ({
   organizationName,
+  organizationId,
   invitationId,
   token,
 }) => {
   const acceptUrl =
-    `${brand.appUrl.replace(/\/$/, "")}/organizations/invitations` +
-    `?invitationId=${encodeURIComponent(invitationId)}&token=${encodeURIComponent(token)}`;
+    `${brand.appUrl.replace(/\/$/, "")}/accept-invitation` +
+    `?organizationId=${encodeURIComponent(organizationId)}` +
+    `&invitationId=${encodeURIComponent(invitationId)}` +
+    `&token=${encodeURIComponent(token)}`;
   const name = escapeHtml(organizationName || "une organisation");
 
   return {

@@ -53,6 +53,8 @@ jest.mock("../controllers/twoFactor.controller", () => ({
 }));
 jest.mock("../controllers/passkey.controller", () => ({
   registrationOptions: mockHandler(200, { challengeId: "challenge", options: {} }),
+  list: mockHandler(200, {}),
+  remove: mockHandler(200, {}),
   verifyRegistration: mockHandler(201, {}),
   authenticationOptions: mockHandler(200, { challengeId: "challenge", options: {} }),
   verifyAuthentication: mockHandler(200, { accessToken: "access" }),

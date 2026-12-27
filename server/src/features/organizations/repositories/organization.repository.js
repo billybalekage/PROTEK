@@ -1,6 +1,7 @@
 "use strict";
 
 const { prisma } = require("../../../shared/infra/prisma");
+const ValidationError = require("../../../shared/errors/validator.error");
 
 const db = (tx) => tx || prisma;
 
@@ -66,11 +67,11 @@ const requestDeletion = (id, now, tx) =>
     select: PUBLIC_SELECT,
   });
 
-const cancelDeletion = (id, tx) =>
+const cancelDeletion = (id, status, tx) =>
   db(tx).organization.update({
     where: { id },
     data: {
-      status: "ACTIVE",
+      status,
       deletionRequestedAt: null,
       deletionScheduledAt: null,
     },
@@ -109,9 +110,9 @@ const findKycDocument = (id, organizationId, tx) =>
     where: { id, organizationId },
   });
 
-const decideKycDocument = (id, data, tx) =>
-  db(tx).kycDocument.update({
-    where: { id },
+const decideKycDocument = (id, organizationId, data, tx) =>
+  db(tx).kycDocument.updateMany({
+    where: { id, organizationId, status: "IN_REVIEW" },
     data,
   });
 
@@ -146,6 +147,22 @@ const createCatalog = (data, tx) =>
   db(tx).componentCatalog.create({ data });
 
 const upsertSubscription = async (organizationId, data, tx) => {
+  const organization = await db(tx).organization.findUnique({
+    where: { id: organizationId },
+    select: { status: true, suspensionReason: true },
+  });
+  if (
+    (data.status === "ACTIVE" || data.status === "TRIAL") &&
+    organization?.status === "SUSPENDED" &&
+    organization.suspensionReason !== "IMPAYE"
+  ) {
+    throw new ValidationError([
+      {
+        field: "status",
+        message: "La réactivation par abonnement est réservée aux suspensions pour impayé.",
+      },
+    ]);
+  }
   const subscription = await db(tx).organizationSubscription.upsert({
     where: { organizationId },
     create: { organizationId, ...data },

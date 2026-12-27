@@ -27,6 +27,11 @@ beforeEach(() => {
     organizationId: "org-1",
     role: "OWNER",
   });
+  membershipRepository.findAnyByUserAndOrg.mockResolvedValue({
+    organizationId: "org-1",
+    role: "OWNER",
+    blockedAt: null,
+  });
   organizationRepository.findSubscription.mockResolvedValue(null);
   organizationRepository.findById.mockResolvedValue({
     id: "org-1",
@@ -71,6 +76,7 @@ test("creates and sends an invitation without exposing the token", async () => {
       role: "TECHNICIAN",
       tokenHash: "hash:opaque-invitation-token",
     }),
+    {},
   );
   expect(invitationMailer.sendInvitation).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -80,4 +86,50 @@ test("creates and sends an invitation without exposing the token", async () => {
     }),
   );
   expect(result).not.toHaveProperty("token");
+});
+
+test("rejects owner role changes and role reassignment to OWNER", async () => {
+  membershipRepository.findAnyByUserAndOrg.mockResolvedValue({
+    organizationId: "org-1",
+    role: "OWNER",
+    blockedAt: null,
+  });
+
+  await expect(
+    service.changeRole({
+      organizationId: "org-1",
+      userId: "owner-1",
+      memberId: "owner-1",
+      role: "ORG_ADMIN",
+    }),
+  ).rejects.toBeInstanceOf(ForbiddenError);
+
+  await expect(
+    service.changeRole({
+      organizationId: "org-1",
+      userId: "owner-1",
+      memberId: "member-1",
+      role: "OWNER",
+    }),
+  ).rejects.toBeInstanceOf(ForbiddenError);
+
+  expect(membershipRepository.updateRole).not.toHaveBeenCalled();
+});
+
+test("rejects projects reassigned to a blocked member", async () => {
+  membershipRepository.findAnyByUserAndOrg.mockResolvedValue({
+    organizationId: "org-1",
+    role: "TECHNICIAN",
+    blockedAt: new Date("2026-12-21T08:00:00Z"),
+  });
+
+  await expect(
+    service.reassignProjects({
+      organizationId: "org-1",
+      userId: "owner-1",
+      memberId: "member-1",
+      projectIds: ["00000000-0000-4000-8000-000000000001"],
+      targetUserId: "00000000-0000-4000-8000-000000000002",
+    }),
+  ).rejects.toBeInstanceOf(ForbiddenError);
 });

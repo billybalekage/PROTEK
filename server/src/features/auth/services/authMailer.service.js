@@ -83,4 +83,10 @@ module.exports = {
       mails.twoFactorDisabled({ fullName: user.fullName }),
       "two_factor_disabled",
     ),
+  sendPasskeyRemoved: (user, { deviceName }) =>
+    dispatch(
+      user.email,
+      mails.passkeyRemoved({ fullName: user.fullName, deviceName }),
+      "passkey_removed",
+    ),
 };

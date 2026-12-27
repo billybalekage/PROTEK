@@ -140,7 +140,7 @@ describe("signup and email verification", () => {
   });
 
   test("verifies the OTP and activates the account in one transaction", async () => {
-    userRepository.findPublicByEmail.mockResolvedValue(
+    userRepository.findAuthByEmail.mockResolvedValue(
       makeUser({ status: "PENDING_VERIFICATION" }),
     );
     otpService.verifyCode.mockResolvedValue({ id: "otp-1" });
@@ -148,7 +148,11 @@ describe("signup and email verification", () => {
 
     await expect(
       service.verifyEmail(
-        { email: signupInput.email, code: "123456" },
+        {
+          email: signupInput.email,
+          code: "123456",
+          currentPassword: "CurrentPassword1",
+        },
         { now: NOW },
       ),
     ).resolves.toEqual({ status: "VERIFIED" });

@@ -7,10 +7,13 @@ const {
   PasskeyInvalidError,
   TokenInvalidError,
 } = require("../../../shared/errors/auth.error");
+const { NotFoundError } = require("../../../shared/errors/http.errors");
 const userRepository = require("../repositories/user.repository");
 const challengeRepository = require("../repositories/authChallenge.repository");
 const passkeyRepository = require("../repositories/passkey.repository");
 const authService = require("./auth.service");
+const accountService = require("./account.service");
+const authMailer = require("./authMailer.service");
 const webauthn = require("../providers/webauthn.provider");
 const { generateOpaqueToken } = require("../providers/hash.provider");
 
@@ -38,11 +41,15 @@ const storeChallenge = async (
 };
 
 const registrationOptions = async (
-  { userId, sessionId },
-  { now = new Date() } = {},
+  { userId, sessionId, currentPassword },
+  { ipAddress, now = new Date() } = {},
 ) => {
   const user = await userRepository.findAuthById(userId);
   if (!user || user.status !== "ACTIVE") throw new TokenInvalidError();
+  await accountService.assertCurrentPassword(user, currentPassword, {
+    ipAddress,
+    now,
+  });
   const existingCredentials = await passkeyRepository.listByUser(userId);
   const options = await webauthn.createRegistrationOptions({
     user,
@@ -58,6 +65,51 @@ const registrationOptions = async (
     now,
   );
   return { challengeId, options };
+};
+
+const list = async (userId) => {
+  const credentials = await passkeyRepository.listByUser(userId);
+  return credentials.map(({ id, deviceName, createdAt, lastUsedAt }) => ({
+    id,
+    deviceName,
+    createdAt,
+    lastUsedAt,
+  }));
+};
+
+const remove = async (
+  { userId, passkeyId },
+  { ipAddress, now = new Date() } = {},
+) => {
+  const user = await userRepository.findAuthById(userId);
+  if (!user || user.status !== "ACTIVE") throw new TokenInvalidError();
+  const credential = await passkeyRepository.findByIdForUser(
+    passkeyId,
+    userId,
+  );
+  if (!credential) throw new NotFoundError("Clé d'accès introuvable.");
+
+  await runInTransaction(async (tx) => {
+    const deleted = await passkeyRepository.deleteForUser(
+      passkeyId,
+      userId,
+      tx,
+    );
+    if (!deleted) throw new NotFoundError("Clé d'accès introuvable.");
+    await audit.record(
+      {
+        action: "PASSKEY_REMOVED",
+        userId,
+        ipAddress,
+        details: { passkeyId },
+      },
+      tx,
+    );
+  });
+  authMailer.sendPasskeyRemoved(user, {
+    deviceName: credential.deviceName,
+  });
+  return { removed: true };
 };
 
 const verifyRegistration = async (
@@ -187,6 +239,8 @@ const verifyAuthentication = async (
 
 module.exports = {
   registrationOptions,
+  list,
+  remove,
   verifyRegistration,
   authenticationOptions,
   verifyAuthentication,

@@ -1,6 +1,7 @@
 "use strict";
 
 const { otp: config } = require("../../../config/auth.config");
+const { runInTransaction } = require("../../../shared/infra/prisma");
 const { OtpInvalidError } = require("../../../shared/errors/auth.error");
 const otpRepository = require("../repositories/otp.repository");
 const {
@@ -12,37 +13,44 @@ const {
 const HOUR = 60 * 60 * 1000;
 
 const issue = async ({ userId, purpose, target, now = new Date() }) => {
-  const lastSentAt = await otpRepository.findLastCreatedAt(userId, purpose);
-  if (lastSentAt) {
-    const retryAfterMs =
-      config.resendCooldownMs - (now.getTime() - lastSentAt.getTime());
-    if (retryAfterMs > 0) {
-      return { issued: false, reason: "COOLDOWN", retryAfterMs };
+  return runInTransaction(async (tx) => {
+    const lastSentAt = await otpRepository.findLastCreatedAt(
+      userId,
+      purpose,
+      tx,
+    );
+    if (lastSentAt) {
+      const retryAfterMs =
+        config.resendCooldownMs - (now.getTime() - lastSentAt.getTime());
+      if (retryAfterMs > 0) {
+        return { issued: false, reason: "COOLDOWN", retryAfterMs };
+      }
     }
-  }
 
-  const sentLastHour = await otpRepository.countCreatedSince(
-    userId,
-    purpose,
-    new Date(now.getTime() - HOUR),
-  );
-  if (sentLastHour >= config.maxPerHour) {
-    return { issued: false, reason: "RATE_LIMITED", retryAfterMs: HOUR };
-  }
+    const sentLastHour = await otpRepository.countCreatedSince(
+      userId,
+      purpose,
+      new Date(now.getTime() - HOUR),
+      tx,
+    );
+    if (sentLastHour >= config.maxPerHour) {
+      return { issued: false, reason: "RATE_LIMITED", retryAfterMs: HOUR };
+    }
 
-  await otpRepository.invalidateActive(userId, purpose, now);
+    await otpRepository.invalidateActive(userId, purpose, now, tx);
 
-  const code = generateOtp(config.length);
-  const expiresAt = new Date(now.getTime() + config.ttlMs);
-  await otpRepository.create({
-    userId,
-    purpose,
-    codeHash: hmacOtp({ userId, purpose, code }),
-    target,
-    expiresAt,
+    const code = generateOtp(config.length);
+    const expiresAt = new Date(now.getTime() + config.ttlMs);
+    await otpRepository.create({
+      userId,
+      purpose,
+      codeHash: hmacOtp({ userId, purpose, code }),
+      target,
+      expiresAt,
+    }, tx);
+
+    return { issued: true, code, expiresAt };
   });
-
-  return { issued: true, code, expiresAt };
 };
 
 const verifyCode = async ({ userId, purpose, code, now = new Date() }) => {

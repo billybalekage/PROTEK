@@ -7,7 +7,13 @@ const db = (tx) => tx || prisma;
 const findByUserAndOrg = (userId, organizationId, tx) =>
   db(tx).userOrganization.findUnique({
     where: { userId_organizationId: { userId, organizationId } },
-    select: { organizationId: true, role: true },
+    select: { organizationId: true, role: true, blockedAt: true },
+  }).then((membership) => (membership?.blockedAt ? null : membership));
+
+const findAnyByUserAndOrg = (userId, organizationId, tx) =>
+  db(tx).userOrganization.findUnique({
+    where: { userId_organizationId: { userId, organizationId } },
+    select: { organizationId: true, role: true, blockedAt: true },
   });
 
 const createOwner = (userId, organizationId, tx) =>
@@ -81,6 +87,7 @@ const transferOwner = async (organizationId, currentOwnerId, nextOwnerId, tx) =>
 
 module.exports = {
   findByUserAndOrg,
+  findAnyByUserAndOrg,
   createOwner,
   create,
   listByOrganization,

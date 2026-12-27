@@ -1,7 +1,6 @@
 "use strict";
 
 const { lockout: config } = require("../../../config/auth.config");
-const logger = require("../../../config/logger");
 const { AccountLockedError } = require("../../../shared/errors/auth.error");
 const auditService = require("../../../shared/audit/audit.service");
 const userRepository = require("../repositories/user.repository");
@@ -28,8 +27,7 @@ const recordFailure = async (user, { ipAddress, now = new Date() } = {}) => {
       lockedUntil: lock.lockedUntil,
       level: lock.level,
     });
-    try {
-      await auditService.record({
+    await auditService.record({
         action: "ACCOUNT_LOCKED",
         userId: user.id,
         ipAddress,
@@ -38,9 +36,6 @@ const recordFailure = async (user, { ipAddress, now = new Date() } = {}) => {
           lockedUntil: lock.lockedUntil.toISOString(),
         },
       });
-    } catch (error) {
-      logger.warn({ err: error }, "Failed to record account lock audit event");
-    }
   }
 
   return {

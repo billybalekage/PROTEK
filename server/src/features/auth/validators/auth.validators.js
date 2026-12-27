@@ -27,7 +27,13 @@ const signup = z.object({
 });
 
 const verifyEmail = z.object({
-  body: z.object({ email: c.email, code: c.otpCode }).strict(),
+  body: z
+    .object({
+      email: c.email,
+      code: c.otpCode,
+      currentPassword: c.loginPassword,
+    })
+    .strict(),
 });
 
 // Renvoi d'un code : uniquement pour les finalités accessibles sans être connecté.
@@ -106,6 +112,10 @@ const verifyPasskeyRegistration = z.object({
     .strict(),
 });
 
+const passkeyRegistrationOptions = z.object({
+  body: z.object({ currentPassword: c.loginPassword }).strict(),
+});
+
 const verifyPasskeyAuthentication = z.object({
   body: z
     .object({
@@ -179,6 +189,10 @@ const sessionIdParam = z.object({
   params: z.object({ sessionId: c.uuid }),
 });
 
+const passkeyIdParam = z.object({
+  params: z.object({ id: c.uuid }),
+});
+
 module.exports = {
   signup,
   verifyEmail,
@@ -192,6 +206,7 @@ module.exports = {
   disableTwoFactor,
   requestDisableTwoFactor,
   verifyPasskeyRegistration,
+  passkeyRegistrationOptions,
   verifyPasskeyAuthentication,
   refresh,
   logout,
@@ -201,4 +216,5 @@ module.exports = {
   requestEmailChange,
   confirmEmailChange,
   sessionIdParam,
+  passkeyIdParam,
 };

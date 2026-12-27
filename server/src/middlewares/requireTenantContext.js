@@ -7,8 +7,12 @@ const { TokenInvalidError } = require("../shared/errors/auth.error");
  * Les repositories métiers filtrent TOUJOURS sur req.tenant.
  */
 function requireTenantContext(req, res, next) {
-  if (!req.user) return next(new TokenInvalidError("Authentification requise."));
-  req.tenant = { userId: req.user.id, orgId: req.user.orgId || null };
+  const auth = req.auth || req.user;
+  if (!auth) return next(new TokenInvalidError("Authentification requise."));
+  req.tenant = {
+    userId: auth.userId || auth.id,
+    orgId: auth.organizationId || auth.orgId || null,
+  };
   return next();
 }
 

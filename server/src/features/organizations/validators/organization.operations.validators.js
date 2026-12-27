@@ -3,6 +3,16 @@
 const { z } = require("zod");
 
 const uuid = z.string().uuid();
+const safeJsonValue = z.union([
+  z.string().max(2048),
+  z.number().finite(),
+  z.boolean(),
+  z.null(),
+]);
+const safeJsonObject = z
+  .object({})
+  .catchall(safeJsonValue)
+  .refine((value) => Object.keys(value).length <= 100);
 const organizationParams = z.object({
   params: z.object({ organizationId: uuid }),
 });
@@ -36,7 +46,6 @@ const kycDecision = z.object({
   body: z
     .object({
       documentId: uuid,
-      reviewerId: uuid,
       status: z.enum(["APPROVED", "REJECTED", "EXPIRED"]),
       rejectionReason: z.string().trim().max(500).optional(),
     })
@@ -169,8 +178,21 @@ const settings = z.object({
         .toLowerCase()
         .email()
         .optional(),
-      logoUrl: z.string().url().max(2048).optional(),
-      reportHeader: z.record(z.string(), z.unknown()).optional(),
+      logoUrl: z
+        .string()
+        .url()
+        .refine((value) => value.startsWith("https://"))
+        .max(2048)
+        .optional(),
+      reportHeader: z
+        .object({
+          title: z.string().trim().max(150).optional(),
+          address: z.string().trim().max(255).optional(),
+          phone: z.string().trim().max(30).optional(),
+          email: z.string().trim().email().optional(),
+        })
+        .strict()
+        .optional(),
       doubleControl: z.boolean().optional(),
     })
     .strict(),
@@ -181,8 +203,30 @@ const networkProfile = z.object({
   body: z
     .object({
       name: z.string().trim().min(2).max(100),
-      voltageRanges: z.record(z.string(), z.unknown()),
-      cutoffs: z.record(z.string(), z.unknown()),
+      voltageRanges: z
+        .array(
+          z
+            .object({
+              min: z.number().finite().min(0).max(1_000_000),
+              max: z.number().finite().min(0).max(1_000_000),
+            })
+            .strict()
+            .refine(({ min, max }) => min <= max),
+        )
+        .min(1)
+        .max(100),
+      cutoffs: z
+        .array(
+          z
+            .object({
+              min: z.number().finite().min(0).max(1_000_000),
+              max: z.number().finite().min(0).max(1_000_000),
+            })
+            .strict()
+            .refine(({ min, max }) => min <= max),
+        )
+        .min(1)
+        .max(100),
     })
     .strict(),
 });
@@ -199,7 +243,7 @@ const catalog = z.object({
         "BATTERY",
       ]),
       reference: z.string().trim().min(1).max(100),
-      technicalData: z.record(z.string(), z.unknown()),
+      technicalData: safeJsonObject,
     })
     .strict(),
 });
@@ -230,7 +274,7 @@ const invoice = z.object({
   params: organizationParams.shape.params,
   body: z
     .object({
-      amount: z.number().positive(),
+      amount: z.number().positive().max(1_000_000_000),
       currency: z.string().trim().length(3).toUpperCase(),
       dueAt: z.string().datetime(),
     })

@@ -33,17 +33,6 @@ if (env.swaggerEnabled) {
 
 app.use(helmet());
 app.use(
-  rateLimit({
-    windowMs: env.rateLimit.windowMs,
-    max: env.rateLimit.max,
-    standardHeaders: true,
-    legacyHeaders: false,
-    handler: (req, res, next) =>
-      next(new OperationalError("TOO_MANY_REQUESTS")),
-  }),
-);
-
-app.use(
   cors({
     origin(origin, callback) {
       // Autorise les clients sans origine (apps mobiles/desktop, curl, health checks)
@@ -70,6 +59,17 @@ app.use(
   }),
 );
 
+app.use(
+  rateLimit({
+    windowMs: env.rateLimit.windowMs,
+    max: env.rateLimit.max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res, next) =>
+      next(new OperationalError("TOO_MANY_REQUESTS")),
+  }),
+);
+
 app.use(compression());
 app.use(express.json({ limit: env.bodyLimit }));
 app.use(express.urlencoded({ extended: true, limit: env.bodyLimit }));
@@ -81,7 +81,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use("/api/v1", apiRouter); // Sentralisation des routes
+app.use(env.apiPrefix, apiRouter);
 
 app.get("/health", (req, res) => {
   res.status(200).json({

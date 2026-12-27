@@ -129,6 +129,27 @@ PROTEK/
 - Docker, facultatif ;
 - npm.
 
+### Déploiement Docker
+
+Copiez `.env.example` vers `.env`, puis définissez les mots de passe PostgreSQL,
+le secret CAPTCHA Turnstile, l’hôte SMTP et les paramètres JWT. Les mots de
+passe DB doivent être URL-safe (lettres, chiffres, `-` et `_`).
+
+Placez le certificat TLS et sa clé dans `certs/fullchain.pem` et
+`certs/privkey.pem`. Pour un domaine de production, adaptez `CORS_ORIGINS`,
+`WEBAUTHN_RP_ID` et `WEBAUTHN_ORIGINS` à l’origine HTTPS servie par ce
+certificat, puis démarrez les services :
+
+```bash
+docker compose up --build -d
+```
+
+Seul le port HTTPS configuré par `WEB_PORT` est publié. Le rôle de migration
+est distinct du rôle limité à l’exécution utilisé par l’API. Le script de
+création des rôles PostgreSQL s’exécute lors de la première initialisation du
+volume de données ; les volumes déjà initialisés doivent recevoir ces rôles et
+privilèges séparément avant la mise à jour.
+
 ### Installation
 
 ```bash

@@ -18,7 +18,22 @@ const schema = Joi.object({
     .default("development"),
   HOST: Joi.string().default("0.0.0.0"),
   PORT: Joi.number().port().default(5000),
-  TRUST_PROXY: Joi.number().integer().min(0).max(5).default(0),
+  TRUST_PROXY: Joi.alternatives()
+    .try(
+      Joi.number().integer().min(0).max(5),
+      Joi.boolean(),
+    )
+    .custom((value, helpers) => {
+      if (value === false) return 0;
+      if (value === true) return 1;
+      if (typeof value === "string") {
+        if (value.toLowerCase() === "false") return 0;
+        if (value.toLowerCase() === "true") return 1;
+      }
+      if (typeof value === "number") return value;
+      return helpers.error("any.invalid");
+    })
+    .default(0),
 
   DATABASE_URL: Joi.string()
     .uri({ scheme: ["postgresql", "postgres"] })

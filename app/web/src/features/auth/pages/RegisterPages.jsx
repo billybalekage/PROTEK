@@ -18,6 +18,7 @@ export default function RegisterPages() {
 
   async function handleRegister({ fullName, email, phone, password }) {
     await signup({ fullName, email, phone, password })
+    sessionStorage.setItem("protek_verify_email", email)
     navigate("/verify-email", { state: { email } })
   }
 

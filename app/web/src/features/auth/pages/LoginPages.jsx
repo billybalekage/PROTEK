@@ -47,6 +47,7 @@ function LoginPages() {
       navigate(redirectTo, { replace: true })
     } catch (err) {
       if (getApiError(err).code === "EMAIL_NOT_VERIFIED") {
+        sessionStorage.setItem("protek_verify_email", email)
         navigate("/verify-email", { state: { email } })
         return
       }

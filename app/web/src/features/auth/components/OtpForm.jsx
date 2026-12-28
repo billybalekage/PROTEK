@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { getApiError } from "@/lib/api-error"
+import { notifyError } from "@/lib/notifications"
 
 export function OtpForm({
   onSubmit,
@@ -31,6 +32,7 @@ export function OtpForm({
     try {
       await onSubmit(code)
     } catch (err) {
+      notifyError(err)
       setError(getApiError(err).message)
     } finally {
       setIsSubmitting(false)
@@ -43,6 +45,7 @@ export function OtpForm({
     try {
       await onResend()
     } catch (err) {
+      notifyError(err)
       setError(getApiError(err).message)
     } finally {
       setIsResending(false)

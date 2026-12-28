@@ -25,7 +25,6 @@ describe("auth API verification", () => {
     await verifyEmail({
       email: "user@example.com",
       code: "123456",
-      currentPassword: "SecretPassword1",
     })
 
     expect(http.request).toHaveBeenCalledWith({
@@ -34,7 +33,6 @@ describe("auth API verification", () => {
       data: {
         email: "user@example.com",
         code: "123456",
-        currentPassword: "SecretPassword1",
       },
     })
   })

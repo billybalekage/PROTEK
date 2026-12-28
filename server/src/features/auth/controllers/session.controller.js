@@ -32,7 +32,10 @@ const revokeOthers = asyncHandler(async (req, res) => {
     { userId: req.auth.userId, currentSessionId: req.auth.sessionId },
     transport.requestContext(req),
   );
-  res.json({ data });
+  res.json({
+    data,
+    message: "Les autres sessions ont été révoquées.",
+  });
 });
 
 module.exports = { list, revoke, revokeOthers };

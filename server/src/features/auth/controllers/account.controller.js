@@ -18,7 +18,7 @@ const changePassword = asyncHandler(async (req, res) => {
     },
     requestContext(req),
   );
-  res.json({ data });
+  res.json({ data, message: "Mot de passe modifié." });
 });
 
 const requestEmailChange = asyncHandler(async (req, res) => {
@@ -26,7 +26,10 @@ const requestEmailChange = asyncHandler(async (req, res) => {
     { userId: req.auth.userId, ...req.body },
     requestContext(req),
   );
-  res.json({ data });
+  res.json({
+    data,
+    message: "Un code de confirmation a été envoyé à votre nouvelle adresse.",
+  });
 });
 
 const confirmEmailChange = asyncHandler(async (req, res) => {
@@ -38,7 +41,7 @@ const confirmEmailChange = asyncHandler(async (req, res) => {
     },
     requestContext(req),
   );
-  res.json({ data });
+  res.json({ data, message: "Adresse e-mail modifiée." });
 });
 
 module.exports = { me, changePassword, requestEmailChange, confirmEmailChange };

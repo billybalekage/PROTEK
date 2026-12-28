@@ -16,8 +16,14 @@ const sources = [
 export default function RegisterPages() {
   const navigate = useNavigate()
 
-  async function handleRegister({ fullName, email, phone, password }) {
-    await signup({ fullName, email, phone, password })
+  async function handleRegister({
+    fullName,
+    email,
+    phone,
+    password,
+    accountType,
+  }) {
+    await signup({ fullName, email, phone, password, accountType })
     sessionStorage.setItem("protek_verify_email", email)
     navigate("/verify-email", { state: { email } })
   }

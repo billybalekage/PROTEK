@@ -28,7 +28,7 @@ const remove = asyncHandler(async (req, res) => {
     { userId: req.auth.userId, passkeyId: req.params.id },
     transport.requestContext(req),
   );
-  res.json({ data });
+  res.json({ data, message: "Clé d’accès supprimée." });
 });
 
 const verifyRegistration = asyncHandler(async (req, res) => {
@@ -37,7 +37,10 @@ const verifyRegistration = asyncHandler(async (req, res) => {
     sessionId: req.auth.sessionId,
     ...req.body,
   });
-  res.status(201).json({ data });
+  res.status(201).json({
+    data,
+    message: "Clé d’accès ajoutée à votre compte.",
+  });
 });
 
 const authenticationOptions = asyncHandler(async (_req, res) => {

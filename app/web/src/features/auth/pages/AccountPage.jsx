@@ -18,6 +18,7 @@ import {
 } from "@/features/auth/api/auth.api"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { getApiError } from "@/lib/api-error"
+import { notifyError, notifySuccess } from "@/lib/notifications"
 
 function Field({ label, children }) {
   return (
@@ -41,16 +42,19 @@ export default function AccountPage() {
   const [twoFactorStep, setTwoFactorStep] = useState("")
   const [emailStep, setEmailStep] = useState(false)
 
-  async function run(key, callback) {
+  async function run(key, callback, successMessage) {
     setBusy(key)
     setError("")
     setMessage("")
     try {
       const result = await callback()
-      setMessage(result?.status || "Opération réussie.")
       await refreshUser()
+      const notice = result?.message || successMessage
+      setMessage(notice)
+      notifySuccess(notice)
       return result
     } catch (err) {
+      notifyError(err)
       setError(getApiError(err).message)
       return null
     } finally {
@@ -60,37 +64,47 @@ export default function AccountPage() {
 
   async function submitPassword(event) {
     event.preventDefault()
-    await run("password", () =>
-      changePassword({ currentPassword, newPassword }),
+    await run(
+      "password",
+      () => changePassword({ currentPassword, newPassword }),
+      "Mot de passe modifié.",
     )
   }
 
   async function submitEmail(event) {
     event.preventDefault()
-    const result = await run("email", () =>
-      requestEmailChange({ newEmail, currentPassword }),
+    const result = await run(
+      "email",
+      () => requestEmailChange({ newEmail, currentPassword }),
+      "Un code de confirmation a été envoyé à votre nouvelle adresse.",
     )
     if (result) setEmailStep(true)
   }
 
   async function confirmEmail(event) {
     event.preventDefault()
-    const result = await run("email-confirm", () =>
-      confirmEmailChange({ code: emailCode }),
+    const result = await run(
+      "email-confirm",
+      () => confirmEmailChange({ code: emailCode }),
+      "Adresse e-mail modifiée.",
     )
     if (result) setEmailStep(false)
   }
 
   async function startTwoFactor() {
-    const result = await run("2fa-start", () =>
-      enableTwoFactor({ currentPassword }),
+    const result = await run(
+      "2fa-start",
+      () => enableTwoFactor({ currentPassword }),
+      "Un code a été envoyé pour activer la double authentification.",
     )
     if (result) setTwoFactorStep("enable")
   }
 
   async function startDisableTwoFactor() {
-    const result = await run("2fa-start", () =>
-      requestDisableTwoFactor({ currentPassword }),
+    const result = await run(
+      "2fa-start",
+      () => requestDisableTwoFactor({ currentPassword }),
+      "Un code a été envoyé pour désactiver la double authentification.",
     )
     if (result) setTwoFactorStep("disable")
   }
@@ -101,18 +115,27 @@ export default function AccountPage() {
       twoFactorStep === "disable"
         ? () => disableTwoFactor({ code: twoFactorCode })
         : () => verifyTwoFactorEnrollment({ code: twoFactorCode })
-    const result = await run("2fa-confirm", callback)
+    const result = await run(
+      "2fa-confirm",
+      callback,
+      twoFactorStep === "disable"
+        ? "Double authentification désactivée."
+        : "Double authentification activée.",
+    )
     if (result) setTwoFactorStep("")
   }
 
   async function registerKey() {
-    await run("passkey", () =>
-      registerPasskey({
-        deviceName: "Navigateur",
-        expectedUserId: user?.id,
-        expectedSessionId: sessionId,
-        currentPassword,
-      }),
+    await run(
+      "passkey",
+      () =>
+        registerPasskey({
+          deviceName: "Navigateur",
+          expectedUserId: user?.id,
+          expectedSessionId: sessionId,
+          currentPassword,
+        }),
+      "Clé d’accès ajoutée à votre compte.",
     )
   }
 

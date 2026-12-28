@@ -15,6 +15,7 @@ const signup = z.object({
       email: c.email,
       phone: c.phone,
       password: c.newPassword,
+      accountType: z.enum(['PERSONAL', 'ENTERPRISE']).default('PERSONAL'),
     })
     .strict()
     .superRefine((data, ctx) =>
@@ -31,7 +32,6 @@ const verifyEmail = z.object({
     .object({
       email: c.email,
       code: c.otpCode,
-      currentPassword: c.loginPassword,
     })
     .strict(),
 });

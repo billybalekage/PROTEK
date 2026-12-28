@@ -58,10 +58,19 @@ const findPublicByEmail = (email, tx) =>
     select: PUBLIC_SELECT,
   });
 
-const create = async ({ fullName, email, phone, passwordHash }, tx) => {
+const create = async (
+  { fullName, email, phone, passwordHash, accountType },
+  tx,
+) => {
   try {
     return await db(tx).user.create({
-      data: { fullName, email: normalizeEmail(email), phone, passwordHash },
+      data: {
+        fullName,
+        email: normalizeEmail(email),
+        phone,
+        passwordHash,
+        accountType,
+      },
       select: PUBLIC_SELECT,
     });
   } catch (err) {

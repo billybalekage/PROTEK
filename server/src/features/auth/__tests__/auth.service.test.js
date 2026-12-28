@@ -96,6 +96,19 @@ beforeEach(() => {
 });
 
 describe("signup and email verification", () => {
+  test("enregistre le type de compte choisi", async () => {
+    userRepository.create.mockResolvedValue({ id: "user-1" });
+
+    await service.signup(
+      { ...signupInput, accountType: "ENTERPRISE" },
+      { now: NOW },
+    );
+
+    expect(userRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ accountType: "ENTERPRISE" }),
+    );
+  });
+
   test("creates a pending account, emits verification and returns a generic result", async () => {
     userRepository.create.mockResolvedValue({
       id: "user-1",
@@ -151,11 +164,11 @@ describe("signup and email verification", () => {
         {
           email: signupInput.email,
           code: "123456",
-          currentPassword: "CurrentPassword1",
         },
         { now: NOW },
       ),
     ).resolves.toEqual({ status: "VERIFIED" });
+    expect(accountService.assertCurrentPassword).not.toHaveBeenCalled();
     expect(otpService.consumeCode).toHaveBeenCalledWith(
       "otp-1",
       NOW,

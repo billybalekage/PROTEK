@@ -51,5 +51,8 @@ export const registerSchema = z.object({
       (v) => passwordRules.every((rule) => rule.test(v)),
       "Le mot de passe ne respecte pas toutes les règles"
     ),
+  accountType: z.enum(["PERSONAL", "ENTERPRISE"], {
+    error: "Choisissez un type de compte",
+  }),
   terms: z.boolean().refine((v) => v === true, "Vous devez accepter les conditions"),
 })

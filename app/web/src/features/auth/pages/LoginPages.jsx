@@ -10,6 +10,7 @@ import {
 } from "@/features/auth/api/auth.api"
 import { LoginForm } from "@/features/auth/components/LoginForm"
 import { getApiError, LocalAuthError } from "@/lib/api-error"
+import { notifySuccess } from "@/lib/notifications"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { getSafeRedirect } from "@/features/auth/auth-navigation"
 
@@ -44,6 +45,7 @@ function LoginPages() {
           "Impossible de charger votre compte. Reconnectez-vous.",
         )
       }
+      notifySuccess("Connexion réussie.")
       navigate(redirectTo, { replace: true })
     } catch (err) {
       if (getApiError(err).code === "EMAIL_NOT_VERIFIED") {
@@ -70,6 +72,7 @@ function LoginPages() {
         "Impossible de charger votre compte. Reconnectez-vous.",
       )
     }
+    notifySuccess("Connexion réussie avec votre clé d’accès.")
     navigate(redirectTo, { replace: true })
   }
 

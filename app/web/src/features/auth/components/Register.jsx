@@ -16,6 +16,8 @@ import {
   User,
 } from "lucide-react"
 
+import { AccountTypeStep } from "@/features/auth/components/AccountTypeStep"
+
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -33,14 +35,20 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import { passwordRules, registerSchema } from "@/features/auth/schemas/auth.schemas"
 import { applyFieldErrors, getApiError } from "@/lib/api-error"
+import { notifyError } from "@/lib/notifications"
 
 // Champs de chaque étape : sert à valider l'étape 1 avant de passer à la suivante
 const STEP_1_FIELDS = ["fullName", "phone"]
 const STEP_2_FIELDS = ["email", "password", "terms"]
+const STEP_3_FIELDS = ["accountType"]
+const STEP_SUBTITLES = {
+  1: "Commençons par vous connaître.",
+  2: "Vos identifiants de connexion.",
+  3: "Dernière étape : comment allez-vous utiliser PROTEK ?",
+}
 
 function GoogleIcon() {
   return (
@@ -66,7 +74,14 @@ export function RegisterForm({ onRegister, onGoogle }) {
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(registerSchema),
-    defaultValues: { fullName: "", email: "", phone: "", password: "", terms: false },
+    defaultValues: {
+      fullName: "",
+      email: "",
+      phone: "",
+      password: "",
+      accountType: "",
+      terms: false,
+    },
   })
 
   // Valeur du mot de passe en direct, pour cocher les règles pendant la saisie
@@ -79,18 +94,30 @@ export function RegisterForm({ onRegister, onGoogle }) {
     if (valid) setStep(2)
   }
 
+  async function goToStep3(e) {
+    e.preventDefault()
+    const valid = await trigger(STEP_2_FIELDS)
+    if (valid) setStep(3)
+  }
+
   async function onSubmit(values) {
     try {
       await onRegister?.(values)
     } catch (err) {
       const { code, message, details } = getApiError(err)
+      notifyError(err)
 
       if (
         code === "VALIDATION_ERROR" &&
-        applyFieldErrors(details, setError, [...STEP_1_FIELDS, ...STEP_2_FIELDS])
+        applyFieldErrors(details, setError, [
+          ...STEP_1_FIELDS,
+          ...STEP_2_FIELDS,
+          ...STEP_3_FIELDS,
+        ])
       ) {
         // Si le serveur refuse le nom ou le téléphone, on revient à l'étape 1 pour le montrer
         if (details.some((d) => STEP_1_FIELDS.includes(d.field))) setStep(1)
+        else if (details.some((d) => STEP_2_FIELDS.includes(d.field))) setStep(2)
         return
       }
       setError("root", { message })
@@ -101,31 +128,37 @@ export function RegisterForm({ onRegister, onGoogle }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5 text-center">
         <h1 className="text-2xl font-bold tracking-tight">Créer un compte</h1>
-        <p className="text-sm text-muted-foreground">
-          {step === 1
-            ? "Commençons par vous connaître."
-            : "Plus qu'une étape : vos identifiants de connexion."}
-        </p>
+        <p className="text-sm text-muted-foreground">{STEP_SUBTITLES[step]}</p>
       </div>
 
       {/* Indicateur d'étape */}
       <div className="flex flex-col gap-2">
         <div className="flex gap-2" aria-hidden="true">
-          <span className="h-1 flex-1 rounded-full bg-primary" />
-          <span
-            className={cn(
-              "h-1 flex-1 rounded-full transition-colors duration-300",
-              step === 2 ? "bg-primary" : "bg-border"
-            )}
-          />
+          {[1, 2, 3].map((number) => (
+            <span
+              key={number}
+              className={cn(
+                "h-1 flex-1 rounded-full transition-colors duration-300",
+                step >= number ? "bg-primary" : "bg-border",
+              )}
+            />
+          ))}
         </div>
         <p className="text-xs text-muted-foreground" aria-live="polite">
-          Étape {step} sur 2
+          Étape {step} sur 3
         </p>
       </div>
 
-      {/* Entrée à l'étape 1 = « Continuer », à l'étape 2 = « Créer mon compte » */}
-      <form onSubmit={step === 1 ? goToStep2 : handleSubmit(onSubmit)} noValidate>
+      <form
+        onSubmit={
+          step === 1
+            ? goToStep2
+            : step === 2
+              ? goToStep3
+              : handleSubmit(onSubmit)
+        }
+        noValidate
+      >
         <FieldGroup className="gap-5">
           {errors.root && (
             <Alert variant="destructive">
@@ -184,7 +217,7 @@ export function RegisterForm({ onRegister, onGoogle }) {
                 <ArrowRight data-icon="inline-end" />
               </Button>
             </div>
-          ) : (
+          ) : step === 2 ? (
             <div
               key="step-2"
               className="flex flex-col gap-5 animate-in duration-300 fade-in slide-in-from-right-4 motion-reduce:animate-none"
@@ -303,18 +336,19 @@ export function RegisterForm({ onRegister, onGoogle }) {
                   <ArrowLeft data-icon="inline-start" />
                   Retour
                 </Button>
-                <Button type="submit" size="lg" className="flex-1" disabled={isSubmitting}>
-                  {isSubmitting ? (
-                    <>
-                      <Spinner />
-                      Création…
-                    </>
-                  ) : (
-                    "Créer mon compte"
-                  )}
+                <Button type="submit" size="lg" className="flex-1">
+                  Continuer
+                  <ArrowRight data-icon="inline-end" />
                 </Button>
               </div>
             </div>
+          ) : (
+            <AccountTypeStep
+              control={control}
+              error={errors.accountType}
+              isSubmitting={isSubmitting}
+              onBack={() => setStep(2)}
+            />
           )}
 
           {/* Présent aux deux étapes */}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { acceptInvitation } from "@/features/auth/api/auth.api"
+import { notifySuccess } from "@/lib/notifications"
 
 export default function AcceptInvitationPage() {
   const [params] = useSearchParams()
@@ -19,7 +20,10 @@ export default function AcceptInvitationPage() {
     }
 
     acceptInvitation({ organizationId, invitationId, token })
-      .then(() => setState("success"))
+      .then(() => {
+        setState("success")
+        notifySuccess("Invitation acceptée.")
+      })
       .catch((error) => {
         setState("error")
         setMessage(

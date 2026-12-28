@@ -10,6 +10,7 @@ import {
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { getSafeRedirect } from "@/features/auth/auth-navigation"
 import { LocalAuthError } from "@/lib/api-error"
+import { notifySuccess } from "@/lib/notifications"
 
 export default function TwoFactorPage() {
   const navigate = useNavigate()
@@ -27,6 +28,7 @@ export default function TwoFactorPage() {
         "Impossible de charger votre compte. Reconnectez-vous.",
       )
     }
+    notifySuccess("Authentification à deux facteurs réussie.")
     navigate(redirectTo, { replace: true })
   }
 

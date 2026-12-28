@@ -34,6 +34,9 @@ const create = (userId, organizationId, role, tx) =>
     data: { userId, organizationId, role },
   });
 
+const countByUser = (userId, tx) =>
+  db(tx).userOrganization.count({ where: { userId } });
+
 const listByOrganization = (organizationId, tx) =>
   db(tx).userOrganization.findMany({
     where: { organizationId },
@@ -90,6 +93,7 @@ module.exports = {
   findAnyByUserAndOrg,
   createOwner,
   create,
+  countByUser,
   listByOrganization,
   updateRole,
   block,

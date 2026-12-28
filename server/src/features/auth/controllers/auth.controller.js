@@ -18,7 +18,11 @@ const signup = asyncHandler(async (req, res) => {
     req.body,
     transport.requestContext(req),
   );
-  res.status(202).json({ data });
+  res.status(202).json({
+    data,
+    message:
+      "Si cette adresse peut être utilisée, un code de vérification a été envoyé.",
+  });
 });
 
 const verifyEmail = asyncHandler(async (req, res) => {
@@ -26,7 +30,10 @@ const verifyEmail = asyncHandler(async (req, res) => {
     req.body,
     transport.requestContext(req),
   );
-  res.json({ data });
+  res.json({
+    data,
+    message: "Adresse e-mail vérifiée. Vous pouvez vous connecter.",
+  });
 });
 
 const resendCode = asyncHandler(async (req, res) => {
@@ -38,7 +45,13 @@ const resendCode = asyncHandler(async (req, res) => {
           transport.requestContext(req),
         )
       : await authService.resendVerification({ email });
-  res.json({ data });
+  res.json({
+    data,
+    message:
+      purpose === "PASSWORD_RESET"
+        ? "Si cette adresse est associée à un compte, un code de réinitialisation a été envoyé."
+        : "Si cette adresse peut être utilisée, un code de vérification a été envoyé.",
+  });
 });
 
 const login = asyncHandler(async (req, res) => {
@@ -67,7 +80,10 @@ const verifyTwoFactor = asyncHandler(async (req, res) => {
 
 const resendTwoFactor = asyncHandler(async (req, res) => {
   const data = await authService.resendLoginTwoFactorCode(req.body);
-  res.json({ data });
+  res.json({
+    data,
+    message: "Un nouveau code de vérification a été envoyé.",
+  });
 });
 
 const refresh = asyncHandler(async (req, res) => {
@@ -104,7 +120,11 @@ const forgotPassword = asyncHandler(async (req, res) => {
     req.body,
     transport.requestContext(req),
   );
-  res.json({ data });
+  res.json({
+    data,
+    message:
+      "Si cette adresse est associée à un compte, un code de réinitialisation a été envoyé.",
+  });
 });
 
 const resetPassword = asyncHandler(async (req, res) => {
@@ -112,7 +132,10 @@ const resetPassword = asyncHandler(async (req, res) => {
     req.body,
     transport.requestContext(req),
   );
-  res.json({ data });
+  res.json({
+    data,
+    message: "Mot de passe modifié. Vous pouvez vous connecter.",
+  });
 });
 
 module.exports = {

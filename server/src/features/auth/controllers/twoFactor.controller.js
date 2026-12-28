@@ -9,7 +9,10 @@ const enable = asyncHandler(async (req, res) => {
     { userId: req.auth.userId, ...req.body },
     requestContext(req),
   );
-  res.json({ data });
+  res.json({
+    data,
+    message: "Un code a été envoyé pour activer la double authentification.",
+  });
 });
 
 const verifyEnrollment = asyncHandler(async (req, res) => {
@@ -17,7 +20,10 @@ const verifyEnrollment = asyncHandler(async (req, res) => {
     { userId: req.auth.userId, ...req.body },
     requestContext(req),
   );
-  res.json({ data });
+  res.json({
+    data,
+    message: "Double authentification activée.",
+  });
 });
 
 const requestDisable = asyncHandler(async (req, res) => {
@@ -25,7 +31,10 @@ const requestDisable = asyncHandler(async (req, res) => {
     { userId: req.auth.userId, ...req.body },
     requestContext(req),
   );
-  res.json({ data });
+  res.json({
+    data,
+    message: "Un code a été envoyé pour désactiver la double authentification.",
+  });
 });
 
 const disable = asyncHandler(async (req, res) => {
@@ -37,7 +46,10 @@ const disable = asyncHandler(async (req, res) => {
     },
     requestContext(req),
   );
-  res.json({ data });
+  res.json({
+    data,
+    message: "Double authentification désactivée.",
+  });
 });
 
 module.exports = { enable, verifyEnrollment, requestDisable, disable };

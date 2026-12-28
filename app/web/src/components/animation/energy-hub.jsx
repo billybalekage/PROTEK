@@ -1,143 +1,104 @@
-import { useId } from "react"
+import { useEffect, useState } from "react"
 
 import { cn } from "@/lib/utils"
 
-// Courbe du centre vers le nœud : part à l'horizontale, arrive à la verticale
-function curvePath(cx, cy, x, y) {
-  return `M ${cx} ${cy} Q ${x} ${cy} ${x} ${y}`
-}
+const CYCLE = 3600 // durée d'un passage source → centre → sortie (ms)
 
-export function EnergyHub({ nodes, center, className, stagger = 0.35 }) {
-  const cx = 50
-  const cy = 50
-  const glowId = useId()
+const css = `
+@keyframes eh-draw { from { clip-path: inset(-2px -2px 100% -2px) } to { clip-path: inset(-2px -2px -2px -2px) } }
+@media (prefers-reduced-motion: reduce) { .eh * { animation: none !important } }
+`
+
+const colorOf = (node) => node?.color ?? "var(--foreground)"
+
+// Câbles entre une rangée de cartes et le centre
+function Wires({ count, active, color, merge, delay, step }) {
+  const paths = Array.from({ length: count }, (_, i) => {
+    const x = ((i + 0.5) / count) * 100
+    return merge
+      ? `M ${x} 0 C ${x} 24, 50 16, 50 40`
+      : `M 50 0 C 50 24, ${x} 16, ${x} 40`
+  })
+  const svg = {
+    viewBox: "0 0 100 40",
+    preserveAspectRatio: "none",
+    fill: "none",
+    className: "absolute inset-0 size-full overflow-visible",
+  }
+  const line = { vectorEffect: "non-scaling-stroke" }
 
   return (
-    <div className={cn("relative aspect-square w-full max-w-md", className)}>
-      {/* Lignes */}
-      <svg
-        viewBox="0 0 100 100"
-        className="absolute inset-0 size-full overflow-visible"
-        fill="none"
-        aria-hidden="true"
-      >
-        <defs>
-          {/* Halo lumineux : on floute le trait puis on superpose le trait net par-dessus */}
-          <filter
-            id={glowId}
-            filterUnits="userSpaceOnUse"
-            x="-10"
-            y="-10"
-            width="120"
-            height="120"
-          >
-            <feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-
-        {nodes.map((node, i) => {
-          const d = curvePath(cx, cy, node.x, node.y)
-          const lineDelay = 0.4 + i * stagger
-          const pulseDelay = lineDelay + 0.7 + i * 0.25   // avant : + 1.2 + i * 0.4
-
-          return (
-            <g
-              key={node.id}
-              style={{ "--node-color": node.color ?? "var(--foreground)" }}
-            >
-              {/* Câble : se dessine une fois, teinté de la couleur du nœud */}
-              <path
-                d={d}
-                pathLength={1}
-                strokeDasharray="1"
-                strokeWidth={0.5}
-                className="stroke-(--node-color)/30 animate-draw-line motion-reduce:animate-none"
-                style={{ animationDelay: `${lineDelay}s` }}
-              />
-              {/* Impulsion d'énergie : couleur du nœud + halo */}
-              <path
-                d={d}
-                pathLength={1}
-                strokeDasharray="0.12 0.88"
-                strokeWidth={1}
-                strokeLinecap="round"
-                filter={`url(#${glowId})`}
-                className="stroke-(--node-color) animate-energy-flow motion-reduce:hidden"
-                style={{ animationDelay: `${pulseDelay}s` }}
-              />
-              {/* Cœur blanc de l'impulsion : effet « filament allumé » */}
-              <path
-                d={d}
-                pathLength={1}
-                strokeDasharray="0.12 0.88"
-                strokeWidth={0.3}
-                strokeLinecap="round"
-                className="stroke-white/90 animate-energy-flow motion-reduce:hidden"
-                style={{ animationDelay: `${pulseDelay}s` }}
-              />
-            </g>
-          )
-        })}
+    <div className="relative h-14 w-full" aria-hidden="true">
+      <svg {...svg}>
+        {paths.map((d) => (
+          <path key={d} d={d} {...line} className="stroke-border" strokeWidth={1.5} />
+        ))}
       </svg>
+      {paths[active] && (
+        <svg
+          {...svg}
+          key={step}
+          style={{ animation: `eh-draw .8s cubic-bezier(.4,0,.2,1) ${delay}s both` }}
+        >
+          <path d={paths[active]} {...line} stroke={color} strokeWidth={2} />
+        </svg>
+      )}
+    </div>
+  )
+}
 
-      {/* Logo central */}
-      <div className="absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
-        {/* Halo qui respire derrière le logo */}
-        <span className="absolute -inset-4 animate-hub-glow rounded-3xl bg-warning blur-2xl dark:bg-primary motion-reduce:hidden" />
-        <div className="relative flex size-24 animate-in items-center justify-center rounded-2xl bg-card text-foreground shadow-lg ring-1 ring-border duration-700 fade-in zoom-in-50 dark:bg-primary dark:text-primary-foreground dark:ring-white/20 motion-reduce:animate-none">
-          {center}
-        </div>
-      </div>
-
-      {/* Illustrations */}
-      {nodes.map((node, i) => {
+function Row({ list }) {
+  return (
+    <div className="grid w-full auto-cols-fr grid-flow-col">
+      {list.map((node) => {
         const Icon = node.icon
-        const lineDelay = 0.4 + i * stagger
-        const nodeDelay = lineDelay + 0.6
-        const pulseDelay = lineDelay + 0.7 + i * 0.25
-
         return (
-          <div
-            key={node.id}
-            className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
-            style={{
-              left: `${node.x}%`,
-              top: `${node.y}%`,
-              "--node-color": node.color ?? "var(--foreground)",
-            }}
-          >
-            <div
-              className="animate-in duration-500 fade-in zoom-in-90 slide-in-from-bottom-2 motion-reduce:animate-none"
-              style={{ animationDelay: `${nodeDelay}s`, animationFillMode: "both" }}
-            >
-              <div
-                className="flex w-28 animate-float flex-col items-center gap-2 rounded-xl border border-(--node-color)/30 bg-card p-3 text-center shadow-sm motion-reduce:animate-none"
-                style={{ animationDelay: `${i * 0.7}s` }}
-              >
-                {/* L'icône s'allume quand l'impulsion part du nœud (même délai, même durée) */}
-                <span
-                  className="rounded-lg bg-(--node-color)/15 p-2 text-(--node-color) animate-node-glow motion-reduce:animate-none"
-                  style={{ animationDelay: `${pulseDelay}s` }}
-                >
-                  <Icon
-                    className="size-7 drop-shadow-[0_0_6px_var(--node-color)]"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                </span>
-                <span className="text-xs leading-tight font-medium text-muted-foreground">
-                  {node.label}
-                </span>
-              </div>
+          <div key={node.id} className="px-1">
+            <div className="flex h-full flex-col items-center gap-1.5 rounded-xl border border-border bg-card p-2.5 text-center">
+              <Icon className="size-6" strokeWidth={1.5} style={{ color: colorOf(node) }} aria-hidden="true" />
+              <span className="text-xs leading-tight font-medium">{node.label}</span>
+              {node.detail && (
+                <span className="text-[11px] leading-tight text-muted-foreground">{node.detail}</span>
+              )}
             </div>
           </div>
         )
       })}
+    </div>
+  )
+}
+
+export function EnergyHub({ nodes, center, className }) {
+  const [step, setStep] = useState(0)
+
+  // node.side ("in" | "out") est prioritaire, sinon on utilise la position x
+  const isInput = (n) => (n.side ? n.side === "in" : n.x < 50)
+  const inputs = nodes.filter(isInput)
+  const outputs = nodes.filter((n) => !isInput(n))
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const id = setInterval(() => setStep((s) => s + 1), CYCLE)
+    return () => clearInterval(id)
+  }, [])
+
+  const from = inputs.length ? step % inputs.length : -1
+  const to = outputs.length ? step % outputs.length : -1
+  const color = colorOf(inputs[from])
+
+  return (
+    <div className={cn("eh flex w-full max-w-md flex-col items-center", className)}>
+      <style>{css}</style>
+
+      <Row list={inputs} />
+      <Wires count={inputs.length} active={from} color={color} merge delay={0.2} step={step} />
+
+      <div className="relative z-10 flex size-24 items-center justify-center rounded-2xl bg-card text-foreground ring-1 ring-border dark:bg-primary dark:text-primary-foreground">
+        {center}
+      </div>
+
+      <Wires count={outputs.length} active={to} color={color} delay={1.1} step={step} />
+      <Row list={outputs} />
     </div>
   )
 }

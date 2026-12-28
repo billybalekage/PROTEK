@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { ProtekLogo } from "@/components/logod/protek-logo"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { unreadNotificationsCount } from "@/mocks/workspace.mock"
+import { notifySuccess } from "@/lib/notifications"
 
 function getInitials(fullName) {
   return fullName
@@ -38,6 +39,7 @@ export function AppNavbar() {
   async function handleLogout() {
     try {
       await logout()
+      notifySuccess("Vous êtes déconnecté.")
     } finally {
       // Même si le serveur ne répond pas, le token local est effacé par logout()
       navigate("/login", { replace: true })

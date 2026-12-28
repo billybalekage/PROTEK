@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link } from "react-router"
-import { AlertCircle, Eye, EyeOff, KeyRound, Lock, Mail } from "lucide-react"
+import { AlertCircle, Eye, EyeOff, Lock, Mail } from "lucide-react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -24,6 +24,8 @@ import { Spinner } from "@/components/ui/spinner"
 import { loginSchema } from "@/features/auth/schemas/auth.schemas"
 import { applyFieldErrors, getApiError } from "@/lib/api-error"
 import { TurnstileWidget } from "@/features/auth/components/TurnstileWidget"
+import { notifyError } from "@/lib/notifications"
+import { PasskeyButton } from "@/features/auth/components/PasskeyButton"
 
 function GoogleIcon() {
   return (
@@ -57,6 +59,7 @@ export function LoginForm({ onLogin, onGoogle, onPasskey }) {
       await onLogin?.({ ...values, captchaToken: captchaRequired ? captchaToken : undefined })
     } catch (err) {
       const { code, message, details } = getApiError(err)
+      notifyError(err)
 
       if (
         code === "CAPTCHA_REQUIRED" ||
@@ -80,6 +83,7 @@ export function LoginForm({ onLogin, onGoogle, onPasskey }) {
     try {
       await handler?.()
     } catch (err) {
+      notifyError(err)
       setError("root", { message: getApiError(err).message })
     }
   }
@@ -201,16 +205,11 @@ export function LoginForm({ onLogin, onGoogle, onPasskey }) {
               <GoogleIcon />
               Google
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
+            <PasskeyButton
               disabled={isSubmitting || !onPasskey}
               onClick={() => runAlternative(onPasskey)}
             >
-              <KeyRound />
-              Clé d'accès
-            </Button>
+            </PasskeyButton>
           </div>
         </FieldGroup>
       </form>

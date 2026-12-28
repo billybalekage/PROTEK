@@ -1,8 +1,11 @@
 # Authentification avancée
 
 Toutes les routes ci-dessous sont préfixées par `/api/v1/auth`. Les réponses suivent
-la convention `{ data: ... }` de l’API. Les codes OTP sont à six chiffres, expirent
-après dix minutes et sont limités par les mêmes règles que les autres OTP.
+la convention `{ data: ... }` de l’API. Une réponse de succès peut aussi contenir
+`message`, destiné à être affiché directement à l’utilisateur. En cas d’erreur,
+utiliser `error.message` dans la réponse `{ success: false, error: ... }`. Les codes
+OTP sont à six chiffres, expirent après dix minutes et sont limités par les mêmes
+règles que les autres OTP.
 
 ## Connexion Google
 

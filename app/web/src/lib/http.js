@@ -5,6 +5,7 @@ import {
   getAccessToken,
   setAccessToken,
 } from "@/lib/store"
+import { notifyError, notifySuccess } from "@/lib/notifications"
 
 const apiUrl = import.meta.env.VITE_API_URL?.replace(/\/$/, "") || "/api/v1"
 
@@ -51,7 +52,13 @@ const refreshAccessToken = () => {
 }
 
 http.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const message = response.data?.message
+    if (typeof message === "string" && message.trim()) {
+      notifySuccess(message)
+    }
+    return response
+  },
   async (error) => {
     const config = error.config
     const url = config?.url || ""
@@ -63,10 +70,12 @@ http.interceptors.response.use(
 
     if (
       error.response?.status !== 401 ||
+      !config ||
       config?._retry ||
       url.includes("/auth/refresh") ||
       isAuthenticationRequest
     ) {
+      notifyError(error)
       return Promise.reject(error)
     }
 
@@ -78,6 +87,7 @@ http.interceptors.response.use(
       return http(config)
     } catch (refreshError) {
       clearAccessToken()
+      notifyError(refreshError)
       return Promise.reject(refreshError)
     }
   },

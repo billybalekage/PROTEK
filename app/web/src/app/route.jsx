@@ -12,6 +12,7 @@ import TwoFactorPage from "@/features/auth/pages/TwoFactorPage"
 import VerifyEmailPage from "@/features/auth/pages/VerifyEmailPage"
 import AccountPage from "@/features/auth/pages/AccountPage"
 import { ProtectedRoute } from "@/features/auth/components/ProtectedRoute"
+import CreateOrganizationPage from "@/features/organizations/pages/CreateOrganizationPage"
 import ProjectsPage from "@/features/projects/pages/ProjectsPage"
 
 export const router = createBrowserRouter([
@@ -35,6 +36,10 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute />,
     children: [
       { path: "/accept-invitation", element: <AcceptInvitationPage /> },
+      {
+        path: "/onboarding/organization",
+        element: <CreateOrganizationPage />,
+      },
       {
         element: <AppLayout />,
         children: [

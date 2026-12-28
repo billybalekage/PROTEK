@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { getApiError } from "@/lib/api-error"
+import { notifyError } from "@/lib/notifications"
 
 export function ResetPasswordForm({ initialEmail = "", onSubmit }) {
   const [email, setEmail] = useState(initialEmail)
@@ -22,6 +23,7 @@ export function ResetPasswordForm({ initialEmail = "", onSubmit }) {
     try {
       await onSubmit({ email, code, newPassword })
     } catch (err) {
+      notifyError(err)
       setError(getApiError(err).message)
     } finally {
       setIsSubmitting(false)

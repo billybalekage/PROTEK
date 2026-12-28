@@ -11,6 +11,7 @@ import {
   revokeSession,
 } from "@/features/auth/api/auth.api"
 import { getApiError, LocalAuthError } from "@/lib/api-error"
+import { notifyError, notifySuccess } from "@/lib/notifications"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { getMe } from "@/features/auth/api/auth.api"
 
@@ -28,6 +29,7 @@ export default function SessionsPage() {
       const result = await listSessions()
       setSessions(result?.sessions ?? [])
     } catch (err) {
+      notifyError(err)
       setError(getApiError(err).message)
     } finally {
       setIsLoading(false)
@@ -56,8 +58,10 @@ export default function SessionsPage() {
     try {
       await assertCurrentIdentity()
       await revokeSession(id)
+      notifySuccess("Session révoquée.")
       await load()
     } catch (err) {
+      notifyError(err)
       setError(getApiError(err).message)
     } finally {
       setBusyId("")
@@ -70,8 +74,10 @@ export default function SessionsPage() {
     try {
       await assertCurrentIdentity()
       await revokeOtherSessions()
+      notifySuccess("Les autres sessions ont été révoquées.")
       await load()
     } catch (err) {
+      notifyError(err)
       setError(getApiError(err).message)
     } finally {
       setBusyId("")

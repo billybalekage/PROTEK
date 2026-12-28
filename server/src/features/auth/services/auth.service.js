@@ -152,7 +152,7 @@ const completeAuthenticatedLogin = async (
 };
 
 const signup = async (
-  { fullName, email, phone, password },
+  { fullName, email, phone, password, accountType },
   { ipAddress, now = new Date() } = {},
 ) => {
   const violations = evaluatePassword(password, { email, fullName });
@@ -170,6 +170,7 @@ const signup = async (
       email,
       phone,
       passwordHash,
+      accountType,
     });
   } catch (err) {
     if (!(err instanceof EmailAlreadyUsedError)) throw err;
@@ -191,18 +192,13 @@ const signup = async (
 };
 
 const verifyEmail = async (
-  { email, code, currentPassword },
+  { email, code },
   { ipAddress, now = new Date() } = {},
 ) => {
   const user = await userRepository.findAuthByEmail(email);
   if (!user || user.status !== "PENDING_VERIFICATION") {
     throw new OtpInvalidError();
   }
-  await accountService.assertCurrentPassword(user, currentPassword, {
-    ipAddress,
-    now,
-  });
-
   const otp = await otpService.verifyCode({
     userId: user.id,
     purpose: PURPOSE.VERIFY,

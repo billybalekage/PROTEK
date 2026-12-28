@@ -1,10 +1,12 @@
 "use strict";
 
-const { runInTransaction } = require("../../../shared/infra/prisma");
+const {
+  runInTransaction,
+  runInSerializableTransaction,
+} = require("../../../shared/infra/prisma");
 const audit = require("../../../shared/audit/audit.service");
 const { ForbiddenError } = require("../../../shared/errors/auth.error");
 const { NotFoundError } = require("../../../shared/errors/http.errors");
-const ValidationError = require("../../../shared/errors/validator.error");
 const {
   generateOpaqueToken,
   sha256,
@@ -13,21 +15,39 @@ const organizationRepository = require("../repositories/organization.repository"
 const membershipRepository = require("../repositories/membership.repository");
 const invitationRepository = require("../repositories/invitation.repository");
 const projectRepository = require("../repositories/project.repository");
+const workspaceRepository = require("../../workspaces/repositories/workspace.repository");
 const invitationMailer = require("./invitation.mail.service");
 const userRepository = require("../../auth/repositories/user.repository");
+const entitlementsService = require("../../workspaces/services/entitlements.service");
 
-const assertCanManage = async (organizationId, userId) => {
+const getOrganizationWorkspaceId = async (organizationId, tx) => {
+  const organization =
+    await workspaceRepository.findWorkspaceIdByOrganizationId(
+      organizationId,
+      tx,
+    );
+  if (!organization?.workspaceId) {
+    throw new NotFoundError("Workspace de l'organisation introuvable.");
+  }
+  return organization.workspaceId;
+};
+
+const assertCanManage = async (organizationId, userId, tx) => {
   const membership = await membershipRepository.findByUserAndOrg(
     userId,
     organizationId,
+    tx,
   );
   if (!membership || !["OWNER", "ORG_ADMIN"].includes(membership.role)) {
     throw new ForbiddenError("Droits de gestion requis.");
   }
 };
 
-const assertOrgWritable = async (organizationId) => {
-  const organization = await organizationRepository.findById(organizationId);
+const assertOrgWritable = async (organizationId, tx) => {
+  const organization = await organizationRepository.findById(
+    organizationId,
+    tx,
+  );
   if (!organization) throw new NotFoundError("Organisation introuvable.");
   if (
     organization.status === "SUSPENDED" ||
@@ -35,6 +55,7 @@ const assertOrgWritable = async (organizationId) => {
   ) {
     throw new ForbiddenError("Organisation en lecture seule.");
   }
+  return organization;
 };
 
 async function assertOwner(organizationId, userId) {
@@ -58,41 +79,48 @@ function record(action, userId, organizationId, ipAddress, details = {}, tx) {
 }
 
 async function invite({ organizationId, userId, email, role }, { ipAddress, now = new Date() } = {}) {
-  await assertCanManage(organizationId, userId);
-  await assertOrgWritable(organizationId);
-  const organization = await organizationRepository.findById(organizationId);
-  if (!organization) throw new NotFoundError("Organisation introuvable.");
-  const subscription = await organizationRepository.findSubscription(
-    organizationId,
-  );
-  const members = await membershipRepository.listByOrganization(organizationId);
-  if (
-    subscription &&
-    members.filter(({ blockedAt }) => !blockedAt).length >=
-      subscription.seatCount
-  ) {
-    throw new ValidationError([
-      { field: "email", message: "Tous les sièges sont utilisés." },
-    ]);
-  }
-
   const token = generateOpaqueToken();
-  const invitation = await runInTransaction(async (tx) => {
-    const created = await invitationRepository.create({
-      organizationId,
-      email,
-      role,
-      tokenHash: sha256(token),
-      expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-      invitedById: userId,
-    }, tx);
-    await record("MEMBER_INVITED", userId, organizationId, ipAddress, {
-      invitationId: created.id,
-      email,
-      role,
-    }, tx);
-    return created;
-  });
+  const { invitation, organization } = await runInSerializableTransaction(
+    async (tx) => {
+      await assertCanManage(organizationId, userId, tx);
+      const organization = await assertOrgWritable(organizationId, tx);
+      const workspaceId = await getOrganizationWorkspaceId(organizationId, tx);
+      const { usage } = await entitlementsService.getWorkspaceEntitlements(
+        workspaceId,
+        { now, tx },
+      );
+      await entitlementsService.assertWithinLimit(
+        workspaceId,
+        "max_members",
+        usage.members.used,
+        { tx },
+      );
+      const created = await invitationRepository.create(
+        {
+          organizationId,
+          email,
+          role,
+          tokenHash: sha256(token),
+          expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+          invitedById: userId,
+        },
+        tx,
+      );
+      await record(
+        "MEMBER_INVITED",
+        userId,
+        organizationId,
+        ipAddress,
+        {
+          invitationId: created.id,
+          email,
+          role,
+        },
+        tx,
+      );
+      return { invitation: created, organization };
+    },
+  );
   await invitationMailer.sendInvitation({
     email,
     organizationName: organization.name,
@@ -119,7 +147,8 @@ async function accept({ organizationId, userId, invitationId, token }, { ipAddre
       "Cette invitation appartient à une autre adresse e-mail.",
     );
   }
-  await runInTransaction(async (tx) => {
+  await runInSerializableTransaction(async (tx) => {
+    await assertOrgWritable(organizationId, tx);
     const accepted = await invitationRepository.updateStatusIfPending(
       invitation.id,
       organizationId,
@@ -129,27 +158,30 @@ async function accept({ organizationId, userId, invitationId, token }, { ipAddre
     if (!accepted) {
       throw new NotFoundError("Invitation invalide ou expirée.");
     }
-    const subscription = await organizationRepository.findSubscription(
-      organizationId,
-      tx,
+    const workspaceId = await getOrganizationWorkspaceId(organizationId, tx);
+    const { usage } = await entitlementsService.getWorkspaceEntitlements(
+      workspaceId,
+      { now, tx },
     );
-    const members = await membershipRepository.listByOrganization(
-      organizationId,
-      tx,
+    await entitlementsService.assertWithinLimit(
+      workspaceId,
+      "max_members",
+      usage.members.used,
+      { tx },
     );
-    if (
-      subscription &&
-      members.filter(({ blockedAt }) => !blockedAt).length >=
-        subscription.seatCount
-    ) {
-      throw new ValidationError([
-        { field: "email", message: "Tous les sièges sont utilisés." },
-      ]);
-    }
-    await membershipRepository.create(
+    const membership = await membershipRepository.create(
       userId,
       organizationId,
       invitation.role,
+      tx,
+    );
+    await workspaceRepository.createMembership(
+      {
+        userId,
+        workspaceId,
+        role: invitation.role,
+        joinedAt: membership.joinedAt,
+      },
       tx,
     );
     await record(
@@ -178,9 +210,16 @@ async function changeRole({ organizationId, userId, memberId, role }, { ipAddres
     );
   }
   const updated = await runInTransaction(async (tx) => {
+    const workspaceId = await getOrganizationWorkspaceId(organizationId, tx);
     const changed = await membershipRepository.updateRole(
       organizationId,
       memberId,
+      role,
+      tx,
+    );
+    await workspaceRepository.updateMembershipRole(
+      memberId,
+      workspaceId,
       role,
       tx,
     );
@@ -208,7 +247,9 @@ async function remove({ organizationId, userId, memberId }, { ipAddress } = {}) 
     throw new ForbiddenError("Le Propriétaire doit transférer la propriété.");
   }
   await runInTransaction(async (tx) => {
+    const workspaceId = await getOrganizationWorkspaceId(organizationId, tx);
     await membershipRepository.remove(organizationId, memberId, tx);
+    await workspaceRepository.removeMembership(memberId, workspaceId, tx);
     await record(
       "MEMBER_REMOVED",
       userId,
@@ -232,9 +273,20 @@ async function block({ organizationId, userId, memberId, reason }, { ipAddress, 
     throw new ForbiddenError("Le Propriétaire ne peut pas être bloqué.");
   }
   const updated = await runInTransaction(async (tx) => {
+    const workspaceId = await getOrganizationWorkspaceId(organizationId, tx);
     const blocked = await membershipRepository.block(
       organizationId,
       memberId,
+      {
+        blockedAt: now,
+        blockedReason: reason,
+        blockedById: userId,
+      },
+      tx,
+    );
+    await workspaceRepository.updateMembershipBlock(
+      memberId,
+      workspaceId,
       {
         blockedAt: now,
         blockedReason: reason,
@@ -255,7 +307,10 @@ async function block({ organizationId, userId, memberId, reason }, { ipAddress, 
   return updated;
 };
 
-async function reassignProjects({ organizationId, userId, memberId, projectIds, targetUserId }, { ipAddress } = {}) {
+async function reassignProjects({ organizationId, workspaceId, userId, memberId, projectIds, targetUserId }, { ipAddress } = {}) {
+  if (!workspaceId) {
+    throw new ForbiddenError("Un workspace actif est requis.");
+  }
   await assertCanManage(organizationId, userId);
   const target = await membershipRepository.findAnyByUserAndOrg(
     targetUserId,
@@ -268,7 +323,7 @@ async function reassignProjects({ organizationId, userId, memberId, projectIds, 
   await runInTransaction(async (tx) => {
     for (const projectId of projectIds) {
       const result = await projectRepository.reassignToUser(
-        organizationId,
+        workspaceId,
         projectId,
         memberId,
         targetUserId,
@@ -300,8 +355,15 @@ async function transferOwner({ organizationId, userId, nextOwnerId }, { ipAddres
     if (!nextOwner || nextOwner.blockedAt) {
       throw new ForbiddenError("Le nouveau propriétaire doit être un membre actif.");
     }
+    const workspaceId = await getOrganizationWorkspaceId(organizationId, tx);
     const transferred = await membershipRepository.transferOwner(
       organizationId,
+      userId,
+      nextOwnerId,
+      tx,
+    );
+    await workspaceRepository.transferOwnerRoles(
+      workspaceId,
       userId,
       nextOwnerId,
       tx,
@@ -336,8 +398,15 @@ async function adminTransferOwner({ organizationId, userId, nextOwnerId }, { ipA
     if (!nextOwner || nextOwner.blockedAt) {
       throw new ForbiddenError("Le nouveau propriétaire doit être un membre actif.");
     }
+    const workspaceId = await getOrganizationWorkspaceId(organizationId, tx);
     const transferred = await membershipRepository.transferOwner(
       organizationId,
+      currentOwner.userId,
+      nextOwnerId,
+      tx,
+    );
+    await workspaceRepository.transferOwnerRoles(
+      workspaceId,
       currentOwner.userId,
       nextOwnerId,
       tx,

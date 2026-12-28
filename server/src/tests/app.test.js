@@ -1,6 +1,9 @@
 "use strict";
 
+const crypto = require("crypto");
 const request = require("supertest");
+process.env.STRIPE_WEBHOOK_SECRET = "whsec_application_route_test_secret";
+
 jest.mock("../features/auth/providers/tokenBlacklist", () => ({
   isRevoked: jest.fn().mockResolvedValue(false),
 }));
@@ -11,11 +14,34 @@ jest.mock("../features/auth/repositories/session.repository", () => ({
     user: { status: "ACTIVE" },
   }),
 }));
+jest.mock("../features/billing/services/stripeWebhook.service", () => ({
+  processStripeEvent: jest.fn(),
+}));
+jest.mock("../features/workspaces/repositories/workspace.repository", () => ({
+  ...jest.requireActual("../features/workspaces/repositories/workspace.repository"),
+  findActivePersonalMemberships: jest.fn(),
+}));
+jest.mock("../features/organizations/repositories/project.repository", () => ({
+  ...jest.requireActual("../features/organizations/repositories/project.repository"),
+  listByWorkspace: jest.fn(),
+}));
 
 const app = require("../app/app");
 const tokenBlacklist = require("../features/auth/providers/tokenBlacklist");
 const sessionRepo = require("../features/auth/repositories/session.repository");
+const workspaceRepository = require("../features/workspaces/repositories/workspace.repository");
+const projectRepository = require("../features/organizations/repositories/project.repository");
+const stripeWebhookService = require("../features/billing/services/stripeWebhook.service");
 const { signAccessToken } = require("../features/auth/providers/jwt.provider");
+
+const signStripePayload = (payload) => {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = crypto
+    .createHmac("sha256", process.env.STRIPE_WEBHOOK_SECRET)
+    .update(`${timestamp}.${payload}`)
+    .digest("hex");
+  return `t=${timestamp},v1=${signature}`;
+};
 
 describe("API application", () => {
   beforeEach(() => {
@@ -25,6 +51,23 @@ describe("API application", () => {
       userId: "user-1",
       user: { status: "ACTIVE" },
     });
+    stripeWebhookService.processStripeEvent.mockResolvedValue({
+      duplicate: false,
+      handled: true,
+    });
+    workspaceRepository.findActivePersonalMemberships.mockResolvedValue([
+      {
+        role: "OWNER",
+        workspace: {
+          id: "workspace-personal",
+          name: "Personnel",
+          type: "PERSONAL",
+          status: "ACTIVE",
+          organization: null,
+        },
+      },
+    ]);
+    projectRepository.listByWorkspace.mockResolvedValue([]);
   });
 
   test("GET /health returns the service status and request ID", async () => {
@@ -69,7 +112,7 @@ describe("API application", () => {
     expect(response.body.error.code).toBe("TOKEN_INVALID");
   });
 
-  test("versioned API accepts personal accounts without an organization", async () => {
+  test("versioned API lists personal projects without an organization", async () => {
     const { token } = signAccessToken({
       userId: "user-1",
       email: "user@example.com",
@@ -79,9 +122,12 @@ describe("API application", () => {
     const response = await request(app)
       .get("/api/v1/projects")
       .set("Authorization", `Bearer ${token}`)
-      .expect(404);
+      .expect(200);
 
-    expect(response.body.error.code).toBe("ROUTE_NOT_FOUND");
+    expect(response.body.data).toEqual([]);
+    expect(projectRepository.listByWorkspace).toHaveBeenCalledWith(
+      "workspace-personal",
+    );
   });
 
   test("versioned API rejects revoked access tokens", async () => {
@@ -114,5 +160,24 @@ describe("API application", () => {
       .expect(401);
 
     expect(response.body.error.code).toBe("TOKEN_INVALID");
+  });
+
+  test("mounted Stripe webhook verifies the raw body before processing", async () => {
+    const payload = JSON.stringify({
+      id: "evt_app_route",
+      type: "customer.subscription.updated",
+      data: { object: { id: "sub_1" } },
+    });
+
+    await request(app)
+      .post("/api/v1/billing/webhooks/stripe")
+      .set("Content-Type", "application/json")
+      .set("stripe-signature", signStripePayload(payload))
+      .send(payload)
+      .expect(200);
+
+    expect(stripeWebhookService.processStripeEvent).toHaveBeenCalledWith(
+      JSON.parse(payload),
+    );
   });
 });

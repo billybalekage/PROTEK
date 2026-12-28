@@ -74,6 +74,7 @@ const schema = Joi.object({
   CAPTCHA_DRIVER: Joi.string().valid("none", "turnstile").default("none"),
   CAPTCHA_SECRET: Joi.string().empty("").optional(),
   GOOGLE_CLIENT_ID: Joi.string().empty("").optional(),
+  STRIPE_WEBHOOK_SECRET: Joi.string().min(16).empty("").optional(),
   WEBAUTHN_RP_NAME: Joi.string().default("PROTEK"),
   WEBAUTHN_RP_ID: Joi.string().default("localhost"),
   WEBAUTHN_ORIGINS: Joi.string().default("http://localhost:5173"),
@@ -119,6 +120,7 @@ const env = Object.freeze({
   protekAdminMfaSecret: value.PROTEK_ADMIN_MFA_SECRET,
   apiPrefix: value.API_PREFIX,
   redisUrl: value.REDIS_URL,
+  stripeWebhookSecret: value.STRIPE_WEBHOOK_SECRET || null,
   kycEncryptionKey: value.KYC_ENCRYPTION_KEY,
   kycStorageDir: value.KYC_STORAGE_DIR,
 

@@ -134,6 +134,16 @@ const ERROR_CODES = Object.freeze({
     message: "La connexion Google n'est pas configurée sur ce serveur.",
     category: "operational",
   }),
+  WEBHOOK_NOT_CONFIGURED: Object.freeze({
+    statusCode: 503,
+    message: "Le webhook de paiement n'est pas configuré sur ce serveur.",
+    category: "operational",
+  }),
+  INVALID_WEBHOOK_SIGNATURE: Object.freeze({
+    statusCode: 400,
+    message: "La signature du webhook de paiement est invalide.",
+    category: "operational",
+  }),
   WEBAUTHN_UNAVAILABLE: Object.freeze({
     statusCode: 503,
     message: "La connexion par passkey n'est pas configurée sur ce serveur.",

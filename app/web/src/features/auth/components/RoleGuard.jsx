@@ -6,14 +6,13 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/features/auth/hooks/useAuth"
-import { useCurrentWorkspace } from "@/features/workspace/workspace.store"
 
 export function RoleGuard({ roles, children }) {
-  const { isAuthenticated, isLoading } = useAuth()
+  const { isAuthenticated, isLoading, activeWorkspace, isWorkspaceLoading } =
+    useAuth()
   const location = useLocation()
-  const workspace = useCurrentWorkspace()
 
-  if (isLoading) {
+  if (isLoading || (isAuthenticated && isWorkspaceLoading)) {
     return (
       <main className="flex min-h-svh items-center justify-center p-6">
         <Card className="w-full max-w-sm">
@@ -45,7 +44,7 @@ export function RoleGuard({ roles, children }) {
   }
 
   const allowedRoles = (Array.isArray(roles) ? roles : [roles]).filter(Boolean)
-  if (allowedRoles.includes(workspace.role)) {
+  if (allowedRoles.includes(activeWorkspace?.role)) {
     return children ?? <Outlet />
   }
 

@@ -2,7 +2,7 @@
 
 import { useContext } from "react"
 
-import { AuthContext } from "@/features/auth/context/AuthProvider"
+import { AuthContext } from "@/features/auth/context/auth.context"
 
 export function useAuth() {
   const context = useContext(AuthContext)

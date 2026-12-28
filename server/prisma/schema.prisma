@@ -12,6 +12,23 @@ enum AccountType {
   ENTERPRISE
 }
 
+enum WorkspaceType {
+  PERSONAL
+  ORGANIZATION
+}
+
+enum WorkspaceStatus {
+  ACTIVE
+  READ_ONLY
+  SUSPENDED
+}
+
+enum BillingInterval {
+  MONTHLY
+  YEARLY
+  ONE_TIME
+}
+
 enum UserStatus {
   PENDING_VERIFICATION
   ACTIVE
@@ -67,6 +84,11 @@ enum SubscriptionStatus {
   ACTIVE
   PAST_DUE
   CANCELLED
+}
+
+enum BillingWebhookEventStatus {
+  PROCESSING
+  PROCESSED
 }
 
 enum AppealStatus {
@@ -137,17 +159,35 @@ model User {
   lockoutLevel      Int       @default(0)
   lockedUntil       DateTime?
 
-  organizations   UserOrganization[]
-  projects        Project[]           @relation("UserProjects")
-  auditLogs       AuditLog[]
-  sessions        Session[]
-  refreshTokens   RefreshToken[]
-  otpCodes        OtpCode[]
-  passkeys        PasskeyCredential[]
-  authChallenges  AuthChallenge[]
-  invitationsSent Invitation[]        @relation("InvitationInviter")
+  organizations        UserOrganization[]
+  projects             Project[]             @relation("UserProjects")
+  auditLogs            AuditLog[]
+  sessions             Session[]
+  refreshTokens        RefreshToken[]
+  otpCodes             OtpCode[]
+  passkeys             PasskeyCredential[]
+  authChallenges       AuthChallenge[]
+  invitationsSent      Invitation[]          @relation("InvitationInviter")
+  workspaceMemberships WorkspaceMembership[]
 
   @@map("users")
+}
+
+model Workspace {
+  id        String          @id @default(uuid())
+  name      String
+  type      WorkspaceType
+  status    WorkspaceStatus @default(ACTIVE)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  organization Organization?
+  memberships  WorkspaceMembership[]
+  subscription WorkspaceSubscription?
+  projects     Project[]
+
+  @@index([type, status])
+  @@map("workspaces")
 }
 
 model Organization {
@@ -174,6 +214,8 @@ model Organization {
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
 
+  workspaceId     String?                      @unique
+  workspace       Workspace?                   @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
   members         UserOrganization[]
   projects        Project[]                    @relation("OrganizationProjects")
   customCatalogs  ComponentCatalog[]
@@ -204,6 +246,98 @@ model UserOrganization {
   @@unique([userId, organizationId])
   @@index([organizationId])
   @@map("user_organizations")
+}
+
+model WorkspaceMembership {
+  id            String    @id @default(uuid())
+  userId        String
+  workspaceId   String
+  role          OrgRole
+  joinedAt      DateTime  @default(now())
+  blockedAt     DateTime?
+  blockedReason String?
+  blockedById   String?
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+  @@map("workspace_memberships")
+}
+
+model Plan {
+  id                String          @id @default(uuid())
+  code              String          @unique
+  name              String
+  targetType        WorkspaceType
+  billingInterval   BillingInterval @default(MONTHLY)
+  price             Decimal         @db.Decimal(12, 2)
+  currency          String          @default("CDF")
+  paymentProvider   String?
+  externalProductId String?
+  externalPriceId   String?
+  isActive          Boolean         @default(true)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  features      PlanFeature[]
+  subscriptions WorkspaceSubscription[]
+
+  @@unique([paymentProvider, externalPriceId])
+  @@index([targetType, isActive])
+  @@map("plans")
+}
+
+model PlanFeature {
+  id        String   @id @default(uuid())
+  planId    String
+  key       String
+  /// Convention: booléen pour une capacité, entier pour un quota; -1 signifie illimité.
+  value     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, key])
+  @@map("plan_features")
+}
+
+model WorkspaceSubscription {
+  id                     String             @id @default(uuid())
+  workspaceId            String             @unique
+  planId                 String
+  status                 SubscriptionStatus @default(TRIAL)
+  seatCount              Int                @default(1)
+  trialEndsAt            DateTime?
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  paymentProvider        String?
+  externalCustomerId     String?
+  externalSubscriptionId String?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  plan      Plan      @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentProvider, externalSubscriptionId])
+  @@map("workspace_subscriptions")
+}
+
+model BillingWebhookEvent {
+  id          String                    @id @default(uuid())
+  provider    String
+  eventId     String
+  eventType   String
+  status      BillingWebhookEventStatus @default(PROCESSING)
+  receivedAt  DateTime                  @default(now())
+  processedAt DateTime?
+
+  @@unique([provider, eventId])
+  @@index([provider, status, receivedAt])
+  @@map("billing_webhook_events")
 }
 
 model KycDocument {
@@ -423,12 +557,16 @@ model Project {
   organizationId String?
   organization   Organization? @relation("OrganizationProjects", fields: [organizationId], references: [id], onDelete: Cascade)
 
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
   installations    Installation[]
   auditLogs        AuditLog[]
   validationEvents ProjectValidationEvent[]
 
   @@index([userId])
   @@index([organizationId])
+  @@index([workspaceId])
   @@map("projects")
 }
 

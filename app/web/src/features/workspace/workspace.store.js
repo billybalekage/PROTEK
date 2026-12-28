@@ -1,21 +1,61 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 
-import { workspaces } from "@/mocks/workspace.mock"
-
-// Espace de travail actif (personnel ou organisation).
-// persist : on le retrouve après un rechargement de la page.
 export const useWorkspaceStore = create(
   persist(
     (set) => ({
-      currentWorkspaceId: workspaces[0].id,
-      setCurrentWorkspace: (id) => set({ currentWorkspaceId: id }),
+      currentWorkspaceId: null,
+      workspaces: [],
+      activeWorkspace: null,
+      planCode: null,
+      subscriptionStatus: null,
+      entitlements: null,
+      usage: null,
+      isWorkspaceLoading: false,
+      workspaceError: null,
+      setCurrentWorkspaceId: (id) =>
+        set((state) => ({
+          currentWorkspaceId: id,
+          activeWorkspace:
+            state.workspaces.find((workspace) => workspace.id === id) ?? null,
+          planCode: null,
+          subscriptionStatus: null,
+          entitlements: null,
+          usage: null,
+          isWorkspaceLoading: true,
+          workspaceError: null,
+        })),
+      setWorkspaceContext: (context) =>
+        set({
+          currentWorkspaceId: context.activeWorkspace?.id ?? null,
+          workspaces: context.workspaces ?? [],
+          activeWorkspace: context.activeWorkspace ?? null,
+          planCode: context.planCode ?? null,
+          subscriptionStatus: context.subscriptionStatus ?? null,
+          entitlements: context.entitlements ?? null,
+          usage: context.usage ?? null,
+          isWorkspaceLoading: false,
+          workspaceError: null,
+        }),
+      setWorkspaceLoading: (isWorkspaceLoading) =>
+        set({ isWorkspaceLoading, workspaceError: null }),
+      setWorkspaceError: (workspaceError) =>
+        set({ isWorkspaceLoading: false, workspaceError }),
+      clearWorkspaceContext: () =>
+        set({
+          workspaces: [],
+          activeWorkspace: null,
+          planCode: null,
+          subscriptionStatus: null,
+          entitlements: null,
+          usage: null,
+          isWorkspaceLoading: false,
+          workspaceError: null,
+        }),
     }),
-    { name: "protek-workspace" }
-  )
+    {
+      name: "protek-workspace",
+      partialize: ({ currentWorkspaceId }) => ({ currentWorkspaceId }),
+    },
+  ),
 )
-
-export function useCurrentWorkspace() {
-  const id = useWorkspaceStore((s) => s.currentWorkspaceId)
-  return workspaces.find((w) => w.id === id) ?? workspaces[0]
-}

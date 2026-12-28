@@ -15,6 +15,7 @@ const {
   AuthChallengeInvalidError,
 } = require("../../../shared/errors/auth.error");
 const userRepository = require("../repositories/user.repository");
+const workspaceRepository = require("../../workspaces/repositories/workspace.repository");
 const sessionRepository = require("../repositories/session.repository");
 const authChallengeRepository = require("../repositories/authChallenge.repository");
 const otpService = require("./otp.service");
@@ -60,7 +61,7 @@ const sendVerificationCode = async (user, now) => {
     purpose: PURPOSE.VERIFY,
     now,
   });
-  if (result.issued) authMailer.sendEmailVerification(user, result);
+  if (result.issued) await authMailer.sendEmailVerification(user, result);
   return result.issued;
 };
 
@@ -165,12 +166,47 @@ const signup = async (
   const passwordHash = await hashPassword(password);
   let created = null;
   try {
-    created = await userRepository.create({
-      fullName,
-      email,
-      phone,
-      passwordHash,
-      accountType,
+    created = await runInTransaction(async (tx) => {
+      const user = await userRepository.create(
+        {
+          fullName,
+          email,
+          phone,
+          passwordHash,
+          accountType,
+        },
+        tx,
+      );
+      const workspace = await workspaceRepository.createWorkspace(
+        {
+          name: `Espace personnel de ${fullName.trim()}`,
+          type: "PERSONAL",
+          status: "ACTIVE",
+          createdAt: now,
+        },
+        tx,
+      );
+      await workspaceRepository.createMembership(
+        {
+          userId: user.id,
+          workspaceId: workspace.id,
+          role: "OWNER",
+          joinedAt: now,
+        },
+        tx,
+      );
+      await workspaceRepository.createSubscription(
+        {
+          workspaceId: workspace.id,
+          planCode: "FREE_PERSONAL",
+          expectedWorkspaceType: "PERSONAL",
+          status: "ACTIVE",
+          seatCount: 1,
+          now,
+        },
+        tx,
+      );
+      return user;
     });
   } catch (err) {
     if (!(err instanceof EmailAlreadyUsedError)) throw err;

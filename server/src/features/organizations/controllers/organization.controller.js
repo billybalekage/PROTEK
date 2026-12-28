@@ -161,7 +161,13 @@ const blockMember = asyncHandler(async (req, res) => {
 
 const reassignProjects = asyncHandler(async (req, res) => {
   const data = await member.reassignProjects(
-    { ...req.body, organizationId: req.params.organizationId, userId: req.auth.userId, memberId: req.params.memberId },
+    {
+      ...req.body,
+      organizationId: req.params.organizationId,
+      workspaceId: req.workspace.id,
+      userId: req.auth.userId,
+      memberId: req.params.memberId,
+    },
     context(req),
   );
   res.json({ data });
@@ -209,7 +215,13 @@ const createCatalog = asyncHandler(async (req, res) => {
 
 const changeValidation = asyncHandler(async (req, res) => {
   const data = await operations.changeValidation(
-    { ...req.body, organizationId: req.params.organizationId, userId: req.auth.userId, projectId: req.params.projectId },
+    {
+      ...req.body,
+      organizationId: req.params.organizationId,
+      workspaceId: req.workspace.id,
+      userId: req.auth.userId,
+      projectId: req.params.projectId,
+    },
     context(req),
   );
   res.json({ data });

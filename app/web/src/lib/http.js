@@ -6,6 +6,7 @@ import {
   setAccessToken,
 } from "@/lib/store"
 import { notifyError, notifySuccess } from "@/lib/notifications"
+import { useWorkspaceStore } from "@/features/workspace/workspace.store"
 
 const apiUrl = import.meta.env.VITE_API_URL?.replace(/\/$/, "") || "/api/v1"
 
@@ -26,6 +27,28 @@ http.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`
   } else {
     delete config.headers.Authorization
+  }
+
+  const skipWorkspaceHeader = config.skipWorkspaceHeader
+  delete config.skipWorkspaceHeader
+  const removeWorkspaceHeader = () => {
+    if (typeof config.headers.delete === "function") {
+      config.headers.delete("X-Workspace-Id")
+    } else {
+      delete config.headers["X-Workspace-Id"]
+      delete config.headers["x-workspace-id"]
+    }
+  }
+  const workspaceId = useWorkspaceStore.getState().currentWorkspaceId
+
+  if (token && workspaceId && !skipWorkspaceHeader) {
+    if (typeof config.headers.set === "function") {
+      config.headers.set("X-Workspace-Id", workspaceId)
+    } else {
+      config.headers["X-Workspace-Id"] = workspaceId
+    }
+  } else {
+    removeWorkspaceHeader()
   }
 
   return config

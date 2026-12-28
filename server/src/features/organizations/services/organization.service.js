@@ -10,6 +10,7 @@ const {
 const userRepository = require("../../auth/repositories/user.repository");
 const organizationRepository = require("../repositories/organization.repository");
 const membershipRepository = require("../repositories/membership.repository");
+const workspaceRepository = require("../../workspaces/repositories/workspace.repository");
 
 const assertVerifiedUser = (user) => {
   if (!user) throw new TokenInvalidError();
@@ -26,12 +27,45 @@ async function createOrganization(
   assertVerifiedUser(user);
 
   const result = await runInTransaction(async (tx) => {
+    const workspace = await workspaceRepository.createWorkspace(
+      {
+        name: organizationData.name,
+        type: "ORGANIZATION",
+        status: "ACTIVE",
+        createdAt: now,
+      },
+      tx,
+    );
     const organization = await organizationRepository.create(
-      organizationData,
+      { ...organizationData, workspaceId: workspace.id },
       tx,
     );
     const membership = await membershipRepository.createOwner(
       userId,
+      organization.id,
+      tx,
+    );
+    await workspaceRepository.createMembership(
+      {
+        userId,
+        workspaceId: workspace.id,
+        role: "OWNER",
+        joinedAt: now,
+      },
+      tx,
+    );
+    await workspaceRepository.createSubscription(
+      {
+        workspaceId: workspace.id,
+        planCode: "TEAM_PRO",
+        expectedWorkspaceType: "ORGANIZATION",
+        status: "TRIAL",
+        seatCount: 1,
+        now,
+      },
+      tx,
+    );
+    await organizationRepository.createDefaultSubscription(
       organization.id,
       tx,
     );

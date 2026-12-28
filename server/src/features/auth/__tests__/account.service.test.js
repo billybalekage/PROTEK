@@ -6,10 +6,10 @@ jest.mock("../../../shared/infra/prisma", () => ({
 }));
 jest.mock("../../../shared/audit/audit.service");
 jest.mock("../repositories/user.repository");
-jest.mock("../../organizations/repositories/membership.repository");
+jest.mock("../../workspaces/repositories/workspace.repository");
 
 const userRepository = require("../repositories/user.repository");
-const membershipRepository = require("../../organizations/repositories/membership.repository");
+const workspaceRepository = require("../../workspaces/repositories/workspace.repository");
 const service = require("../services/account.service");
 
 beforeEach(() => {
@@ -20,11 +20,16 @@ beforeEach(() => {
 test.each([
   [0, false],
   [1, true],
-])("reports organization membership count %i", async (count, hasOrganization) => {
-  membershipRepository.countByUser.mockResolvedValue(count);
+])("reports active organization membership count %i", async (count, hasOrganization) => {
+  workspaceRepository.countActiveOrganizationMembershipsByUser.mockResolvedValue(
+    count,
+  );
 
   await expect(service.getMe("user-1")).resolves.toEqual({
     id: "user-1",
     hasOrganization,
   });
+  expect(
+    workspaceRepository.countActiveOrganizationMembershipsByUser,
+  ).toHaveBeenCalledWith("user-1");
 });

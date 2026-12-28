@@ -2,6 +2,12 @@
 
 const AppError = require("./AppError");
 
+class BadRequestError extends AppError {
+  constructor(message = "Requête invalide.") {
+    super(message, { statusCode: 400, code: "BAD_REQUEST" });
+  }
+}
+
 class NotFoundError extends AppError {
   constructor(message = "Ressource introuvable.") {
     super(message, { statusCode: 404, code: "NOT_FOUND" });
@@ -19,4 +25,4 @@ class RateLimitError extends AppError {
   }
 }
 
-module.exports = { NotFoundError, RateLimitError };
+module.exports = { BadRequestError, NotFoundError, RateLimitError };

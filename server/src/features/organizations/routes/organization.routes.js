@@ -1,11 +1,18 @@
 const router = require("express").Router();
 const validate = require("../../../shared/middleware/validate");
 const { authenticate } = require("../../../shared/middleware/authenticate");
+const requireTenantContext = require("../../../middlewares/requireTenantContext");
 const validators = require("../validators/organization.validators");
 const operationsValidators = require("../validators/organization.operations.validators");
 const requirePlatformAdmin = require("../../../shared/middleware/requirePlatformAdmin");
 const organization = require("../controllers/organization.controller");
 const limiters = require("./organization.limiters");
+const personalWorkspaceContext = [authenticate, requireTenantContext];
+const organizationWorkspaceContext = [
+  authenticate,
+  requireTenantContext,
+  requireTenantContext.requireOrganizationWorkspaceMatch,
+];
 
 router.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -14,21 +21,21 @@ router.use((_req, res, next) => {
 
 router.post(
   "/",
-  authenticate,
+  personalWorkspaceContext,
   validate(validators.create),
   organization.create,
 );
 
 router.get(
   "/:organizationId",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.organizationParams),
   organization.getOrganization,
 );
 
 router.post(
   "/:organizationId/kyc",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.kycSubmit),
   organization.submitKyc,
 );
@@ -52,7 +59,7 @@ router.post(
 );
 router.post(
   "/:organizationId/appeal",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.appeal),
   organization.contestSuspension,
 );
@@ -64,19 +71,19 @@ router.post(
 );
 router.post(
   "/:organizationId/deletion-code",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.organizationParams),
   organization.requestDeletionCode,
 );
 router.post(
   "/:organizationId/deletion",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.deletionRequest),
   organization.requestDeletion,
 );
 router.post(
   "/:organizationId/deletion/cancel",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.organizationParams),
   organization.cancelDeletion,
 );
@@ -93,7 +100,7 @@ router.post(
 );
 router.post(
   "/:organizationId/invitations",
-  authenticate,
+  organizationWorkspaceContext,
   limiters.invitation,
   validate(operationsValidators.invite),
   organization.invite,
@@ -107,31 +114,31 @@ router.post(
 );
 router.patch(
   "/:organizationId/members/:memberId/role",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.roleChange),
   organization.changeRole,
 );
 router.delete(
   "/:organizationId/members/:memberId",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.memberParams),
   organization.removeMember,
 );
 router.post(
   "/:organizationId/members/:memberId/block",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.blockMember),
   organization.blockMember,
 );
 router.post(
   "/:organizationId/members/:memberId/reassign",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.reassignProjects),
   organization.reassignProjects,
 );
 router.post(
   "/:organizationId/transfer-owner",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.transferOwner),
   organization.transferOwner,
 );
@@ -143,25 +150,25 @@ router.post(
 );
 router.patch(
   "/:organizationId/settings",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.settings),
   organization.updateSettings,
 );
 router.post(
   "/:organizationId/network-profiles",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.networkProfile),
   organization.createNetworkProfile,
 );
 router.post(
   "/:organizationId/catalog",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.catalog),
   organization.createCatalog,
 );
 router.post(
   "/:organizationId/projects/:projectId/validation",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.validation),
   organization.changeValidation,
 );
@@ -181,13 +188,13 @@ router.post(
 );
 router.post(
   "/:organizationId/billing/invoices/:invoiceId/reminder",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.invoiceParams),
   organization.remindInvoice,
 );
 router.get(
   "/:organizationId/billing",
-  authenticate,
+  organizationWorkspaceContext,
   validate(operationsValidators.organizationParams),
   organization.getBillingStatus,
 );

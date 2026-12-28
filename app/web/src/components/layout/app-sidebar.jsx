@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/sidebar"
 import { navGroups } from "@/components/layout/nav-config"
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher"
-import { useCurrentWorkspace } from "@/features/workspace/workspace.store"
+import { useAuth } from "@/features/auth/hooks/useAuth"
 
 // Une entrée est active si le chemin ET les paramètres (?status=…) correspondent.
 // Ainsi « Tous les projets » n'est pas actif quand on regarde les brouillons.
@@ -30,25 +30,42 @@ function useIsActive() {
 }
 
 export function AppSidebar() {
-  const workspace = useCurrentWorkspace()
+  const { activeWorkspace, entitlements, usage, isWorkspaceLoading } = useAuth()
   const isActive = useIsActive()
   const { isMobile, setOpenMobile } = useSidebar()
+
+  if (!activeWorkspace) return null
 
   // Sur mobile, la sidebar est un panneau : on le ferme après un clic sur un lien
   const closeOnMobile = () => isMobile && setOpenMobile(false)
 
-  const isPersonal = workspace.type === "PERSONAL"
+  const isPersonal = activeWorkspace.type === "PERSONAL"
+  const projectLimit = entitlements?.max_projects ?? 0
+  const projectUsage = usage?.projects?.used ?? 0
+  const projectLimitReached =
+    projectLimit !== -1 && projectUsage >= projectLimit
+  const canWriteProjects =
+    isPersonal ||
+    ["OWNER", "ORG_ADMIN", "ING_ELECTRICIAN", "TECHNICIAN"].includes(
+      activeWorkspace.role,
+    )
+  const projectCreationDisabled =
+    isWorkspaceLoading || projectLimitReached || !canWriteProjects
 
   // Filtre les groupes et les entrées selon l'espace et le rôle
   const groups = navGroups
     .filter((group) => !(group.enterpriseOnly && isPersonal))
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.roles || item.roles.includes(workspace.role)),
+      items: group.items.filter(
+        (item) =>
+          !item.roles || item.roles.includes(activeWorkspace.role),
+      ),
     }))
     .filter((group) => group.items.length > 0)
 
-  const canEditSettings = isPersonal || workspace.role === "ORG_ADMIN"
+  const canEditSettings =
+    isPersonal || ["OWNER", "ORG_ADMIN"].includes(activeWorkspace.role)
 
   return (
     <Sidebar
@@ -65,7 +82,12 @@ export function AppSidebar() {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
-                render={<Link to="/projects/new" onClick={closeOnMobile} />}
+                render={
+                  projectCreationDisabled ? undefined : (
+                    <Link to="/projects/new" onClick={closeOnMobile} />
+                  )
+                }
+                disabled={projectCreationDisabled}
                 tooltip="Nouveau projet"
                 className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
               >

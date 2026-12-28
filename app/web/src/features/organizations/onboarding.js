@@ -3,7 +3,7 @@ const skippedKey = (userId) => `protek_org_skipped_${userId}`
 export const skipOrganizationOnboarding = (userId) =>
   sessionStorage.setItem(skippedKey(userId), "1")
 
-export const needsOrganization = (user) =>
+export const needsOrganization = (user, workspaces = []) =>
   user?.accountType === "ENTERPRISE" &&
-  user.hasOrganization === false &&
+  !workspaces.some((workspace) => workspace.type === "ORGANIZATION") &&
   sessionStorage.getItem(skippedKey(user.id)) !== "1"

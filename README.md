@@ -120,6 +120,29 @@ PROTEK/
 - **React + Vite** prévu pour le client web ;
 - **PWA / stockage local** prévu pour le hors-ligne.
 
+## Politique des workspaces et des rétrogradations
+
+`User.accountType` choisit le parcours d'accueil, mais ne transforme pas un
+workspace. Un utilisateur `ENTERPRISE` conserve son workspace `PERSONAL` ;
+`POST /organizations` crée un workspace `ORGANIZATION` séparé. Aucun projet
+personnel n'est déplacé ou copié lors de cette création. Un transfert futur
+devra être initié et confirmé explicitement par l'utilisateur, limité aux
+projets sélectionnés et exécuté transactionnellement.
+
+Une rétrogradation ou un abonnement `PAST_DUE` / `CANCELLED` ne supprime ni ne
+déplace les projets. La lecture reste disponible. Les nouvelles créations sont
+bloquées dès que la souscription ne permet plus d'action ou que l'usage atteint
+la limite. Si l'usage dépasse la limite, les changements de validation d'un
+projet passent en lecture seule jusqu'au retour sous le plafond. Les actions
+d'administration des membres restent soumises à leurs permissions propres.
+
+Les anciennes relations (`Organization.workspaceId`, `UserOrganization`,
+`OrganizationSubscription`, `Project.userId` et `Project.organizationId`) et
+l'alias `X-Organization-Id` restent présents pendant la transition. Leur
+suppression exige un audit des données et des chemins applicatifs dans chaque
+environnement déployé ; une migration locale vide ne constitue pas cette
+preuve.
+
 ## Démarrage rapide
 
 ### Prérequis

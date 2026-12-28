@@ -1,49 +1,15 @@
 "use strict";
 
-const { z } = require("zod");
-const { getMembership } = require("../../features/organizations");
+const requireTenantContext = require("../../middlewares/requireTenantContext");
 const {
   canInOrg,
   canInPersonalSpace,
   isKnownPermission,
 } = require("../../features/organizations/policies/permissions");
 const { ForbiddenError, TokenInvalidError } = require("../errors/auth.error");
-const ValidationError = require("../errors/validator.error");
 const { authenticate } = require("./authenticate");
 
-const ORG_HEADER = "x-organization-id";
-const organizationIdSchema = z.string().uuid();
-
-const orgContext = async (req, _res, next) => {
-  try {
-    req.org = null;
-    const rawOrganizationId = req.get(ORG_HEADER);
-    if (!rawOrganizationId) return next();
-    if (!req.auth) throw new TokenInvalidError("Authentification requise.");
-
-    const parsed = organizationIdSchema.safeParse(rawOrganizationId.trim());
-    if (!parsed.success) {
-      throw new ValidationError([
-        {
-          field: "X-Organization-Id",
-          message: "Identifiant d'organisation invalide.",
-        },
-      ]);
-    }
-
-    const membership = await getMembership(req.auth.userId, parsed.data);
-    if (!membership) {
-      throw new ForbiddenError(
-        "Vous n'êtes pas membre de cette organisation.",
-      );
-    }
-
-    req.org = { id: membership.organizationId, role: membership.role };
-    return next();
-  } catch (err) {
-    return next(err);
-  }
-};
+const orgContext = requireTenantContext;
 
 const authorize = (permission) => {
   if (!isKnownPermission(permission)) {

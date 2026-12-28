@@ -50,4 +50,9 @@ async function updateStatusIfPending(id, organizationId, now, tx) {
   return count === 1;
 }
 
-module.exports = { create, findActive, updateStatus, updateStatusIfPending };
+module.exports = {
+  create,
+  findActive,
+  updateStatus,
+  updateStatusIfPending,
+};

@@ -187,6 +187,11 @@ const findSubscription = (organizationId, tx) =>
     where: { organizationId },
   });
 
+const createDefaultSubscription = (organizationId, tx) =>
+  db(tx).organizationSubscription.create({
+    data: { organizationId, status: "TRIAL", seatCount: 1 },
+  });
+
 const createInvoice = (data, tx) =>
   db(tx).invoice.create({ data });
 
@@ -228,6 +233,7 @@ module.exports = {
   createCatalog,
   upsertSubscription,
   findSubscription,
+  createDefaultSubscription,
   createInvoice,
   remindInvoice,
   getBillingStatus,

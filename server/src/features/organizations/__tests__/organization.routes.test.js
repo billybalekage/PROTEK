@@ -10,6 +10,10 @@ const mockHandler = (statusCode, data) => (_req, res) =>
 jest.mock("../../../shared/middleware/authenticate", () => ({
   authenticate: mockPassthrough,
 }));
+jest.mock("../../../middlewares/requireTenantContext", () => {
+  mockPassthrough.requireOrganizationWorkspaceMatch = mockPassthrough;
+  return mockPassthrough;
+});
 jest.mock("../../../shared/middleware/validate", () => () => mockPassthrough);
 jest.mock("../controllers/organization.controller", () => ({
   create: mockHandler(201, {

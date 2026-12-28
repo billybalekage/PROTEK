@@ -20,7 +20,7 @@ const tokenService = require("./token.service");
 const authMailer = require("./authMailer.service");
 const { hashPassword, verifyPassword } = require("../providers/hash.provider");
 const { evaluatePassword } = require("../policies/password.policy");
-const membershipRepository = require("../../organizations/repositories/membership.repository");
+const workspaceRepository = require("../../workspaces/repositories/workspace.repository");
 
 const EMAIL_CHANGE = "EMAIL_CHANGE";
 
@@ -51,7 +51,8 @@ const loadActiveAuthUser = async (userId) => {
 const getMe = async (userId) => {
   const user = await userRepository.findById(userId);
   if (!user) throw new TokenInvalidError();
-  const memberships = await membershipRepository.countByUser(userId);
+  const memberships =
+    await workspaceRepository.countActiveOrganizationMembershipsByUser(userId);
   return { ...user, hasOrganization: memberships > 0 };
 };
 

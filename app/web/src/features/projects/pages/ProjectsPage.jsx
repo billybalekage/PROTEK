@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import { Link, useSearchParams } from "react-router"
+import { useQuery } from "@tanstack/react-query"
 import { formatDistanceToNow } from "date-fns"
 import { fr } from "date-fns/locale"
 import { Factory, FolderOpen, Home, Plus, Search, Sun } from "lucide-react"
@@ -16,7 +17,9 @@ import {
 } from "@/components/ui/empty"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { cn } from "@/lib/utils"
-import { projects } from "@/mocks/workspace.mock"
+import { listProjects } from "@/features/projects/api/project.api"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { Spinner } from "@/components/ui/spinner"
 
 // Correspondance avec les enums du backend (ProjectType, ProjectStatus)
 const TYPES = {
@@ -78,18 +81,51 @@ function ProjectCard({ project }) {
 export default function ProjectsPage() {
   const [searchParams] = useSearchParams()
   const [query, setQuery] = useState("")
+  const {
+    activeWorkspace,
+    entitlements,
+    planCode,
+    subscriptionStatus,
+    usage,
+    isWorkspaceLoading,
+  } = useAuth()
   const status = searchParams.get("status")
+  const {
+    data: projects = [],
+    isLoading: isProjectsLoading,
+    error,
+  } = useQuery({
+    queryKey: ["projects", activeWorkspace?.id],
+    queryFn: listProjects,
+    enabled: Boolean(activeWorkspace?.id) && !isWorkspaceLoading,
+  })
 
-  // Filtre par statut (depuis la sidebar) puis par recherche texte
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     return projects
       .filter((p) => !status || p.status === status)
-      .filter((p) => !q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q))
+      .filter(
+        (p) =>
+          !q ||
+          p.name.toLowerCase().includes(q) ||
+          p.description?.toLowerCase().includes(q),
+      )
       .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
-  }, [status, query])
+  }, [projects, status, query])
 
   const title = STATUSES[status]?.title ?? "Tous les projets"
+  const projectLimit = entitlements?.max_projects ?? 0
+  const projectsUsed = usage?.projects?.used ?? 0
+  const projectLimitReached =
+    projectLimit !== -1 && projectsUsed >= projectLimit
+  const canWriteProjects =
+    activeWorkspace?.type === "PERSONAL" ||
+    ["OWNER", "ORG_ADMIN", "ING_ELECTRICIAN", "TECHNICIAN"].includes(
+      activeWorkspace?.role,
+    )
+  const isLoading = isWorkspaceLoading || isProjectsLoading
+  const projectCreationDisabled =
+    isLoading || projectLimitReached || !canWriteProjects
 
   return (
     <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6 lg:p-8">
@@ -115,15 +151,53 @@ export default function ProjectsPage() {
               onChange={(e) => setQuery(e.target.value)}
             />
           </InputGroup>
-          <Button nativeButton={false} render={<Link to="/projects/new" />} className="sm:hidden">
+          <Button
+            nativeButton={projectCreationDisabled}
+            render={
+              projectCreationDisabled ? undefined : <Link to="/projects/new" />
+            }
+            disabled={projectCreationDisabled}
+          >
             <Plus />
-            <span className="sr-only">Nouveau projet</span>
+            <span>Nouveau projet</span>
           </Button>
         </div>
       </div>
 
+      {entitlements && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
+          <div>
+            <p className="font-semibold">{planCode}</p>
+            <p className="text-sm text-muted-foreground">
+              Abonnement : {subscriptionStatus}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="outline">
+              Projets : {projectsUsed} / {projectLimit === -1 ? "∞" : projectLimit}
+            </Badge>
+            <Badge variant="outline">
+              Export PDF : {entitlements.export_pdf ? "inclus" : "non inclus"}
+            </Badge>
+            {projectLimitReached && (
+              <Badge variant="destructive">Limite atteinte</Badge>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* Grille ou état vide */}
-      {filtered.length > 0 ? (
+      {isLoading ? (
+        <div className="flex flex-1 items-center justify-center gap-3 text-sm text-muted-foreground">
+          <Spinner className="size-5" />
+          Chargement des projets…
+        </div>
+      ) : error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error?.response?.data?.error?.message ||
+            "Impossible de charger les projets de cet espace."}
+        </p>
+      ) : filtered.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((project) => (
             <ProjectCard key={project.id} project={project} />
@@ -144,7 +218,15 @@ export default function ProjectsPage() {
           </EmptyHeader>
           {!query && (
             <EmptyContent>
-              <Button nativeButton={false} render={<Link to="/projects/new" />}>
+              <Button
+                nativeButton={projectCreationDisabled}
+                render={
+                  projectCreationDisabled
+                    ? undefined
+                    : <Link to="/projects/new" />
+                }
+                disabled={projectCreationDisabled}
+              >
                 <Plus />
                 Nouveau projet
               </Button>

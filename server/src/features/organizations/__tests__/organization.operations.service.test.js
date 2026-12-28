@@ -7,10 +7,12 @@ jest.mock("../../../shared/audit/audit.service");
 jest.mock("../repositories/membership.repository");
 jest.mock("../repositories/organization.repository");
 jest.mock("../repositories/project.repository");
+jest.mock("../../workspaces/services/entitlements.service");
 
 const membershipRepository = require("../repositories/membership.repository");
 const organizationRepository = require("../repositories/organization.repository");
 const projectRepository = require("../repositories/project.repository");
+const entitlementsService = require("../../workspaces/services/entitlements.service");
 const service = require("../services/organization.operations.service");
 
 beforeEach(() => {
@@ -31,6 +33,10 @@ beforeEach(() => {
     validatedById: null,
   });
   projectRepository.createValidationEvent.mockResolvedValue({ id: "event-1" });
+  entitlementsService.getWorkspaceEntitlements.mockResolvedValue({
+    subscriptionUsable: true,
+    usage: { projects: { used: 2, limit: 3 } },
+  });
 });
 
 test("returns organization status and current role to a member", async () => {
@@ -50,6 +56,7 @@ test("records a project validation change in the organization", async () => {
   const result = await service.changeValidation(
     {
       organizationId: "org-1",
+      workspaceId: "workspace-1",
       userId: "user-1",
       projectId: "project-1",
       status: "VALIDATED",
@@ -58,7 +65,7 @@ test("records a project validation change in the organization", async () => {
   );
 
   expect(projectRepository.updateValidation).toHaveBeenCalledWith(
-    "org-1",
+    "workspace-1",
     "project-1",
     "PENDING_REVIEW",
     expect.objectContaining({
@@ -76,4 +83,24 @@ test("records a project validation change in the organization", async () => {
     {},
   );
   expect(result).toEqual({ projectId: "project-1", status: "VALIDATED" });
+});
+
+test("keeps project validation read-only when the workspace is past its plan limit", async () => {
+  entitlementsService.getWorkspaceEntitlements.mockResolvedValue({
+    subscriptionUsable: true,
+    usage: { projects: { used: 10, limit: 3 } },
+  });
+
+  await expect(
+    service.changeValidation({
+      organizationId: "org-1",
+      workspaceId: "workspace-1",
+      userId: "user-1",
+      projectId: "project-1",
+      status: "VALIDATED",
+    }),
+  ).rejects.toMatchObject({ statusCode: 403 });
+
+  expect(projectRepository.updateValidation).not.toHaveBeenCalled();
+  expect(projectRepository.createValidationEvent).not.toHaveBeenCalled();
 });

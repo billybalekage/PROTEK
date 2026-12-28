@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useNavigate } from "react-router"
@@ -51,7 +52,12 @@ const OPTIONAL_FIELDS = [
 
 export default function CreateOrganizationPage() {
   const navigate = useNavigate()
-  const { user, refreshUser } = useAuth()
+  const {
+    user,
+    refreshWorkspaceContext,
+    switchWorkspace,
+  } = useAuth()
+  const [createdOrganizationId, setCreatedOrganizationId] = useState(null)
   const {
     register,
     handleSubmit,
@@ -63,25 +69,52 @@ export default function CreateOrganizationPage() {
   })
 
   async function onSubmit(values) {
-    const data = Object.fromEntries(
-      Object.entries(values).filter(([, value]) => value !== ""),
-    )
-    try {
-      await createOrganization(data)
-    } catch (error) {
-      const { code, message, details } = getApiError(error)
-      if (
-        code === "VALIDATION_ERROR" &&
-        applyFieldErrors(details, setError, Object.keys(DEFAULTS))
-      ) {
+    let organizationId = createdOrganizationId
+    if (!organizationId) {
+      const data = Object.fromEntries(
+        Object.entries(values).filter(([, value]) => value !== ""),
+      )
+      try {
+        const result = await createOrganization(data)
+        organizationId = result?.organization?.id
+        if (!organizationId) {
+          throw new Error("Le serveur n'a pas renvoyé l'identifiant de l'entreprise.")
+        }
+        setCreatedOrganizationId(organizationId)
+      } catch (error) {
+        const { code, message, details } = getApiError(error)
+        if (
+          code === "VALIDATION_ERROR" &&
+          applyFieldErrors(details, setError, Object.keys(DEFAULTS))
+        ) {
+          return
+        }
+        setError("root", { message })
         return
       }
-      setError("root", { message })
-      return
     }
 
-    await refreshUser()
-    navigate("/projects", { replace: true })
+    try {
+      const context = await refreshWorkspaceContext()
+      const organizationWorkspace = context.workspaces.find(
+        (workspace) =>
+          workspace.type === "ORGANIZATION" &&
+          workspace.organization?.id === organizationId,
+      )
+      if (!organizationWorkspace) {
+        throw new Error(
+          "Entreprise créée, mais son workspace n'apparaît pas encore dans votre compte.",
+        )
+      }
+      await switchWorkspace(organizationWorkspace.id)
+      navigate("/projects", { replace: true })
+    } catch (error) {
+      setError("root", {
+        message:
+          getApiError(error).message ||
+          "L'entreprise a été créée, mais le changement de workspace a échoué.",
+      })
+    }
   }
 
   function skip() {
@@ -96,7 +129,7 @@ export default function CreateOrganizationPage() {
         id={name}
         className="h-10"
         aria-invalid={!!errors[name]}
-        disabled={isSubmitting}
+        disabled={isSubmitting || Boolean(createdOrganizationId)}
         {...props}
         {...register(name)}
       />
@@ -111,7 +144,7 @@ export default function CreateOrganizationPage() {
         id={name}
         className="w-full"
         aria-invalid={!!errors[name]}
-        disabled={isSubmitting}
+        disabled={isSubmitting || Boolean(createdOrganizationId)}
         {...register(name)}
       >
         <NativeSelectOption value="">Choisir…</NativeSelectOption>
@@ -157,20 +190,26 @@ export default function CreateOrganizationPage() {
               </div>
             </details>
 
-            <Button type="submit" size="lg" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              size="lg"
+              disabled={isSubmitting || Boolean(createdOrganizationId)}
+            >
               {isSubmitting ? (
                 <>
                   <Spinner />
                   Création…
                 </>
               ) : (
-                "Créer l'entreprise"
+                createdOrganizationId
+                  ? "Finaliser la création"
+                  : "Créer l'entreprise"
               )}
             </Button>
             <Button
               type="button"
               variant="ghost"
-              disabled={isSubmitting}
+              disabled={isSubmitting || Boolean(createdOrganizationId)}
               onClick={skip}
             >
               Plus tard

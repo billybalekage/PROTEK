@@ -8,6 +8,7 @@ const ValidationError = require("../../../shared/errors/validator.error");
 const membershipRepository = require("../repositories/membership.repository");
 const organizationRepository = require("../repositories/organization.repository");
 const projectRepository = require("../repositories/project.repository");
+const entitlementsService = require("../../workspaces/services/entitlements.service");
 
 const assertCanManage = async (organizationId, userId) => {
   const membership = await membershipRepository.findByUserAndOrg(
@@ -111,9 +112,12 @@ const createCatalog = async (
 };
 
 const changeValidation = async (
-  { organizationId, userId, projectId, status, reason },
+  { organizationId, workspaceId, userId, projectId, status, reason },
   { ipAddress, now = new Date() } = {},
 ) => {
+  if (!workspaceId) {
+    throw new ForbiddenError("Un workspace actif est requis.");
+  }
   const membership = await membershipRepository.findByUserAndOrg(
     userId,
     organizationId,
@@ -133,7 +137,7 @@ const changeValidation = async (
     throw new ForbiddenError("Organisation en lecture seule.");
   }
   const project = await projectRepository.findValidationById(
-    organizationId,
+    workspaceId,
     projectId,
   );
   if (!project) throw new NotFoundError("Projet introuvable.");
@@ -165,8 +169,20 @@ const changeValidation = async (
   }
 
   await runInTransaction(async (tx) => {
+    const workspaceEntitlements =
+      await entitlementsService.getWorkspaceEntitlements(workspaceId, { tx });
+    const projectUsage = workspaceEntitlements.usage.projects;
+    if (
+      !workspaceEntitlements.subscriptionUsable ||
+      (projectUsage.limit !== -1 && projectUsage.used > projectUsage.limit)
+    ) {
+      throw new ForbiddenError(
+        "Les projets de ce workspace sont en lecture seule jusqu'au retour sous la limite du plan.",
+      );
+    }
+
     const updated = await projectRepository.updateValidation(
-      organizationId,
+      workspaceId,
       projectId,
       project.validationStatus,
       {

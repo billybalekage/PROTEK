@@ -11,6 +11,18 @@ apiRouter.use(
   require("../features/organizations/routes/organization.routes"),
 );
 
-apiRouter.use("/projects", authenticate, requireTenantContext);
+apiRouter.use(
+  "/workspaces",
+  authenticate,
+  requireTenantContext,
+  require("../features/workspaces/routes/workspace.routes"),
+);
+
+apiRouter.use(
+  "/projects",
+  authenticate,
+  requireTenantContext,
+  require("../features/projects/routes/project.routes"),
+);
 
 module.exports = apiRouter;

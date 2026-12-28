@@ -47,6 +47,7 @@ app.use(
       "Authorization",
       "X-Request-Id",
       "X-Protek-Client",
+      "X-Workspace-Id",
       "X-Organization-Id",
     ],
     exposedHeaders: [
@@ -71,6 +72,10 @@ app.use(
 );
 
 app.use(compression());
+app.use(
+  env.apiPrefix,
+  require("../features/billing/routes/stripeWebhook.routes"),
+);
 app.use(express.json({ limit: env.bodyLimit }));
 app.use(express.urlencoded({ extended: true, limit: env.bodyLimit }));
 app.use(cookieParser());

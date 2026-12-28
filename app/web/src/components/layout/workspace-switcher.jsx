@@ -10,10 +10,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
-import { useCurrentWorkspace, useWorkspaceStore } from "@/features/workspace/workspace.store"
-import { workspaces } from "@/mocks/workspace.mock"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { useNavigate } from "react-router"
+import { notifyError } from "@/lib/notifications"
 
 const ROLE_LABELS = {
+  OWNER: "Propriétaire",
   ORG_ADMIN: "Administrateur",
   ING_ELECTRICIAN: "Ingénieur électricien",
   TECHNICIAN: "Technicien",
@@ -33,8 +35,23 @@ function WorkspaceIcon({ workspace, className }) {
 
 export function WorkspaceSwitcher() {
   const { isMobile } = useSidebar()
-  const current = useCurrentWorkspace()
-  const setCurrentWorkspace = useWorkspaceStore((s) => s.setCurrentWorkspace)
+  const navigate = useNavigate()
+  const {
+    workspaces,
+    activeWorkspace: current,
+    switchWorkspace,
+    isWorkspaceLoading,
+  } = useAuth()
+
+  if (!current) return null
+
+  const handleWorkspaceSwitch = async (workspaceId) => {
+    try {
+      await switchWorkspace(workspaceId)
+    } catch (error) {
+      if (!error?.response) notifyError(error)
+    }
+  }
 
   return (
     <SidebarMenu>
@@ -71,7 +88,8 @@ export function WorkspaceSwitcher() {
               {workspaces.map((workspace) => (
                 <DropdownMenuItem
                   key={workspace.id}
-                  onClick={() => setCurrentWorkspace(workspace.id)}
+                  disabled={isWorkspaceLoading || workspace.id === current.id}
+                  onClick={() => handleWorkspaceSwitch(workspace.id)}
                   className="gap-2 p-2"
                 >
                   <WorkspaceIcon workspace={workspace} className="size-6 rounded-md" />
@@ -81,7 +99,11 @@ export function WorkspaceSwitcher() {
               ))}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="gap-2 p-2 text-muted-foreground">
+            <DropdownMenuItem
+              className="gap-2 p-2 text-muted-foreground"
+              onClick={() => navigate("/onboarding/organization")}
+              disabled={isWorkspaceLoading}
+            >
               <span className="flex size-6 items-center justify-center rounded-md border">
                 <Plus className="size-4" />
               </span>

@@ -6,6 +6,7 @@ jest.mock("../../../shared/infra/prisma", () => ({
 }));
 jest.mock("../../../shared/audit/audit.repository");
 jest.mock("../repositories/user.repository");
+jest.mock("../../workspaces/repositories/workspace.repository");
 jest.mock("../repositories/session.repository");
 jest.mock("../repositories/authChallenge.repository");
 jest.mock("../services/otp.service");
@@ -26,6 +27,7 @@ jest.mock("../providers/hash.provider", () => ({
 
 const auditRepository = require("../../../shared/audit/audit.repository");
 const userRepository = require("../repositories/user.repository");
+const workspaceRepository = require("../../workspaces/repositories/workspace.repository");
 const sessionRepository = require("../repositories/session.repository");
 const authChallengeRepository = require("../repositories/authChallenge.repository");
 const otpService = require("../services/otp.service");
@@ -93,21 +95,71 @@ beforeEach(() => {
   });
   authChallengeRepository.deleteExpired.mockResolvedValue({});
   authChallengeRepository.create.mockResolvedValue({});
+  workspaceRepository.createWorkspace.mockResolvedValue({
+    id: "workspace-1",
+    type: "PERSONAL",
+  });
+  workspaceRepository.createMembership.mockResolvedValue({
+    id: "workspace-membership-1",
+    role: "OWNER",
+  });
+  workspaceRepository.createSubscription.mockResolvedValue({
+    id: "workspace-subscription-1",
+  });
 });
 
 describe("signup and email verification", () => {
-  test("enregistre le type de compte choisi", async () => {
-    userRepository.create.mockResolvedValue({ id: "user-1" });
+  test.each(["PERSONAL", "ENTERPRISE"])(
+    "creates a personal workspace, OWNER membership and free subscription for %s signup",
+    async (accountType) => {
+      const tx = { accountType };
+      runInTransaction.mockImplementation((callback) => callback(tx));
+      userRepository.create.mockResolvedValue({
+        id: "user-1",
+        email: signupInput.email,
+        fullName: signupInput.fullName,
+      });
 
-    await service.signup(
-      { ...signupInput, accountType: "ENTERPRISE" },
-      { now: NOW },
-    );
+      await service.signup(
+        { ...signupInput, accountType },
+        { now: NOW },
+      );
 
-    expect(userRepository.create).toHaveBeenCalledWith(
-      expect.objectContaining({ accountType: "ENTERPRISE" }),
-    );
-  });
+      expect(userRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ accountType }),
+        tx,
+      );
+      expect(workspaceRepository.createWorkspace).toHaveBeenCalledWith(
+        {
+          name: `Espace personnel de ${signupInput.fullName}`,
+          type: "PERSONAL",
+          status: "ACTIVE",
+          createdAt: NOW,
+        },
+        tx,
+      );
+      expect(workspaceRepository.createMembership).toHaveBeenCalledWith(
+        {
+          userId: "user-1",
+          workspaceId: "workspace-1",
+          role: "OWNER",
+          joinedAt: NOW,
+        },
+        tx,
+      );
+      expect(workspaceRepository.createSubscription).toHaveBeenCalledWith(
+        {
+          workspaceId: "workspace-1",
+          planCode: "FREE_PERSONAL",
+          expectedWorkspaceType: "PERSONAL",
+          status: "ACTIVE",
+          seatCount: 1,
+          now: NOW,
+        },
+        tx,
+      );
+    },
+  );
 
   test("creates a pending account, emits verification and returns a generic result", async () => {
     userRepository.create.mockResolvedValue({
@@ -150,6 +202,31 @@ describe("signup and email verification", () => {
 
     expect(userRepository.updatePasswordHash).not.toHaveBeenCalled();
     expect(authMailer.sendEmailVerification).toHaveBeenCalled();
+  });
+
+  test("keeps all account rows committed when sending verification email fails", async () => {
+    let transactionCommitted = false;
+    runInTransaction.mockImplementation(async (callback) => {
+      const result = await callback({ transaction: true });
+      transactionCommitted = true;
+      return result;
+    });
+    userRepository.create.mockResolvedValue({
+      id: "user-1",
+      email: signupInput.email,
+      fullName: signupInput.fullName,
+    });
+    authMailer.sendEmailVerification.mockImplementation(async () => {
+      expect(transactionCommitted).toBe(true);
+      throw new Error("SMTP unavailable");
+    });
+
+    await expect(
+      service.signup(signupInput, { now: NOW }),
+    ).rejects.toThrow("SMTP unavailable");
+    expect(workspaceRepository.createWorkspace).toHaveBeenCalled();
+    expect(workspaceRepository.createMembership).toHaveBeenCalled();
+    expect(workspaceRepository.createSubscription).toHaveBeenCalled();
   });
 
   test("verifies the OTP and activates the account in one transaction", async () => {

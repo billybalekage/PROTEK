@@ -91,6 +91,7 @@ test("returns only active plans for the active workspace type", async () => {
       name: "Basic",
       price: { toString: () => "0" },
       currency: "USD",
+      billingInterval: "MONTHLY",
       features: [{ key: "max_projects", value: 3 }],
     },
   ]);
@@ -104,6 +105,7 @@ test("returns only active plans for the active workspace type", async () => {
       name: "Basic",
       price: 0,
       currency: "USD",
+      billingInterval: "MONTHLY",
       features: { max_projects: 3 },
     },
   ]);

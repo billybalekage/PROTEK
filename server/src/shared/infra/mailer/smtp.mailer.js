@@ -2,6 +2,7 @@
 
 const nodemailer = require("nodemailer");
 const { from, smtp } = require("../../../config/mail.config");
+const logger = require("../../../config/logger");
 
 if (!smtp.host) {
   throw new Error("MAIL_HOST est requis avec MAIL_DRIVER=smtp.");
@@ -29,7 +30,16 @@ const getTransporter = () => {
 };
 
 const send = async ({ to, subject, html, text }) => {
-  await getTransporter().sendMail({ from, to, subject, html, text });
+  const info = await getTransporter().sendMail({ from, to, subject, html, text });
+  logger.info(
+    {
+      messageId: info.messageId,
+      accepted: info.accepted?.length,
+      rejected: info.rejected?.length,
+      response: info.response,
+    },
+    "E-mail remis au serveur SMTP",
+  );
 };
 
 module.exports = { send };

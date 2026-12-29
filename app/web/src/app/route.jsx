@@ -1,20 +1,21 @@
-import { createBrowserRouter, Navigate } from "react-router"
+import { createBrowserRouter, Navigate } from "react-router";
 
-import { AppLayout } from "@/components/layout/app-layout"
-import { PlaceholderPage } from "@/components/layout/placeholder-page"
-import AcceptInvitationPage from "@/features/auth/pages/AcceptInvitationPage"
-import ForgetPasswordPage from "@/features/auth/pages/ForgetPasswordPage"
-import LoginPages from "@/features/auth/pages/LoginPages"
-import RegisterPages from "@/features/auth/pages/RegisterPages"
-import ResetPasswordPage from "@/features/auth/pages/ResetPasswordPage"
-import SessionsPage from "@/features/auth/pages/SessionsPage"
-import TwoFactorPage from "@/features/auth/pages/TwoFactorPage"
-import VerifyEmailPage from "@/features/auth/pages/VerifyEmailPage"
-import AccountPage from "@/features/auth/pages/AccountPage"
-import { ProtectedRoute } from "@/features/auth/components/ProtectedRoute"
-import CreateOrganizationPage from "@/features/organizations/pages/CreateOrganizationPage"
-import ProjectsPage from "@/features/projects/pages/ProjectsPage"
-import ChoosePlanPage from "@/features/workspace/pages/ChoosePlanPage"
+import { AppLayout } from "@/components/layout/app-layout";
+import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import AcceptInvitationPage from "@/features/auth/pages/AcceptInvitationPage";
+import ForgetPasswordPage from "@/features/auth/pages/ForgetPasswordPage";
+import LoginPages from "@/features/auth/pages/LoginPages";
+import RegisterPages from "@/features/auth/pages/RegisterPages";
+import ResetPasswordPage from "@/features/auth/pages/ResetPasswordPage";
+import SessionsPage from "@/features/auth/pages/SessionsPage";
+import TwoFactorPage from "@/features/auth/pages/TwoFactorPage";
+import VerifyEmailPage from "@/features/auth/pages/VerifyEmailPage";
+import AccountPage from "@/features/auth/pages/AccountPage";
+import { ProtectedRoute } from "@/features/auth/components/ProtectedRoute";
+import CreateOrganizationPage from "@/features/organizations/pages/CreateOrganizationPage";
+import ProjectsPage from "@/features/projects/pages/ProjectsPage";
+import ChoosePlanPage from "@/features/workspace/pages/ChoosePlanPage";
+import SettingsPage from "@/features/settings/pages/SettingsPages";
 
 export const router = createBrowserRouter([
   {
@@ -46,13 +47,35 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { path: "/projects", element: <ProjectsPage /> },
-          { path: "/projects/new", element: <PlaceholderPage title="Nouveau projet" /> },
-          { path: "/projects/:projectId", element: <PlaceholderPage title="Projet" /> },
-          { path: "/catalog", element: <PlaceholderPage title="Catalogue de composants" /> },
-          { path: "/organization/members", element: <PlaceholderPage title="Membres" /> },
-          { path: "/organization/activity", element: <PlaceholderPage title="Journal d'activité" /> },
-          { path: "/organization/settings", element: <PlaceholderPage title="Paramètres" /> },
-          { path: "/notifications", element: <PlaceholderPage title="Notifications" /> },
+          {
+            path: "/projects/new",
+            element: <PlaceholderPage title="Nouveau projet" />,
+          },
+          {
+            path: "/projects/:projectId",
+            element: <PlaceholderPage title="Projet" />,
+          },
+          {
+            path: "/catalog",
+            element: <PlaceholderPage title="Catalogue de composants" />,
+          },
+          {
+            path: "/organization/members",
+            element: <PlaceholderPage title="Membres" />,
+          },
+          {
+            path: "/organization/activity",
+            element: <PlaceholderPage title="Journal d'activité" />,
+          },
+          { path: "/settings", element: <SettingsPage /> },
+          {
+            path: "/organization/settings",
+            element: <Navigate to="/settings" replace />,
+          },
+          {
+            path: "/notifications",
+            element: <PlaceholderPage title="Notifications" />,
+          },
           { path: "/account", element: <AccountPage /> },
           { path: "/sessions", element: <SessionsPage /> },
         ],
@@ -61,4 +84,4 @@ export const router = createBrowserRouter([
   },
 
   { path: "*", element: <Navigate to="/projects" replace /> },
-])
+]);

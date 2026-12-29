@@ -8,6 +8,8 @@ const findWorkspaceSubscription = (workspaceId, tx) =>
   db(tx).workspaceSubscription.findUnique({
     where: { workspaceId },
     select: {
+      planSelectedAt: true,
+      requestedPlanCode: true,
       status: true,
       seatCount: true,
       currentPeriodEnd: true,

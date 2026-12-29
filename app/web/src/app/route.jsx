@@ -14,6 +14,7 @@ import AccountPage from "@/features/auth/pages/AccountPage"
 import { ProtectedRoute } from "@/features/auth/components/ProtectedRoute"
 import CreateOrganizationPage from "@/features/organizations/pages/CreateOrganizationPage"
 import ProjectsPage from "@/features/projects/pages/ProjectsPage"
+import ChoosePlanPage from "@/features/workspace/pages/ChoosePlanPage"
 
 export const router = createBrowserRouter([
   {
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
         path: "/onboarding/organization",
         element: <CreateOrganizationPage />,
       },
+      { path: "/onboarding/plan", element: <ChoosePlanPage /> },
       {
         element: <AppLayout />,
         children: [

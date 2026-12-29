@@ -316,6 +316,8 @@ model WorkspaceSubscription {
   paymentProvider        String?
   externalCustomerId     String?
   externalSubscriptionId String?
+  planSelectedAt         DateTime?
+  requestedPlanCode      String?
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
 

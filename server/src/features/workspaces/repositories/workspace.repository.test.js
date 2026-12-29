@@ -190,3 +190,47 @@ test("lists the current user's unblocked workspace memberships", async () => {
     },
   });
 });
+
+test("lists active plans and their features for a workspace type", async () => {
+  const expected = [{ code: "FREE_PERSONAL" }];
+  const tx = {
+    plan: { findMany: jest.fn().mockResolvedValue(expected) },
+  };
+
+  await expect(
+    workspaceRepository.listActivePlans("PERSONAL", tx),
+  ).resolves.toBe(expected);
+  expect(tx.plan.findMany).toHaveBeenCalledWith({
+    where: { targetType: "PERSONAL", isActive: true },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      price: true,
+      currency: true,
+      features: { select: { key: true, value: true } },
+    },
+  });
+});
+
+test("saves the initial plan choice only when no selection has been recorded", async () => {
+  const data = {
+    planSelectedAt: new Date("2026-12-29T00:00:00Z"),
+    requestedPlanCode: "PRO_PERSONAL",
+  };
+  const tx = {
+    workspaceSubscription: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+  };
+
+  await workspaceRepository.saveInitialPlanSelection(
+    "workspace-1",
+    data,
+    tx,
+  );
+
+  expect(tx.workspaceSubscription.updateMany).toHaveBeenCalledWith({
+    where: { workspaceId: "workspace-1", planSelectedAt: null },
+    data,
+  });
+});

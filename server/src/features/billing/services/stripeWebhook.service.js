@@ -191,6 +191,7 @@ const syncSubscription = async (
     paymentProvider: PROVIDER,
     externalCustomerId: externalCustomerId || null,
     externalSubscriptionId,
+    requestedPlanCode: null,
   };
   if (currentPeriodStart) data.currentPeriodStart = currentPeriodStart;
   if (currentPeriodEnd) data.currentPeriodEnd = currentPeriodEnd;

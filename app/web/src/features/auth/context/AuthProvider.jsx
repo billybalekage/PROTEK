@@ -12,6 +12,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { getMe, logout as logoutRequest } from "@/features/auth/api/auth.api"
 import { AuthContext } from "@/features/auth/context/auth.context"
 import { getCurrentWorkspaceContext } from "@/features/workspace/api/workspace.api"
+import { isWorkspaceId } from "@/features/workspace/workspace-id"
 import { useWorkspaceStore } from "@/features/workspace/workspace.store"
 import { clearAccessToken } from "@/lib/store"
 
@@ -54,6 +55,12 @@ export function AuthProvider({ children }) {
   )
   const entitlements = useWorkspaceStore((state) => state.entitlements)
   const usage = useWorkspaceStore((state) => state.usage)
+  const needsPlanSelection = useWorkspaceStore(
+    (state) => state.needsPlanSelection,
+  )
+  const requestedPlanCode = useWorkspaceStore(
+    (state) => state.requestedPlanCode,
+  )
   const isWorkspaceLoading = useWorkspaceStore(
     (state) => state.isWorkspaceLoading,
   )
@@ -77,7 +84,7 @@ export function AuthProvider({ children }) {
         return context
       }
 
-      if (preferredWorkspaceId) {
+      if (isWorkspaceId(preferredWorkspaceId)) {
         store.setCurrentWorkspaceId(preferredWorkspaceId)
         try {
           const context = await getCurrentWorkspaceContext()
@@ -92,6 +99,8 @@ export function AuthProvider({ children }) {
             throw error
           }
         }
+      } else if (preferredWorkspaceId) {
+        store.setCurrentWorkspaceId(null)
       }
 
       if (currentRequest !== workspaceRequestGeneration.current) return null
@@ -238,6 +247,8 @@ export function AuthProvider({ children }) {
       subscriptionStatus,
       entitlements,
       usage,
+      needsPlanSelection,
+      requestedPlanCode,
       isWorkspaceLoading,
       workspaceError,
       refreshWorkspaceContext,
@@ -256,6 +267,8 @@ export function AuthProvider({ children }) {
       subscriptionStatus,
       entitlements,
       usage,
+      needsPlanSelection,
+      requestedPlanCode,
       isWorkspaceLoading,
       workspaceError,
       refreshWorkspaceContext,

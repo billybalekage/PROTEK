@@ -7,6 +7,7 @@ import {
 } from "@/lib/store"
 import { notifyError, notifySuccess } from "@/lib/notifications"
 import { useWorkspaceStore } from "@/features/workspace/workspace.store"
+import { isWorkspaceId } from "@/features/workspace/workspace-id"
 
 const apiUrl = import.meta.env.VITE_API_URL?.replace(/\/$/, "") || "/api/v1"
 
@@ -41,7 +42,7 @@ http.interceptors.request.use((config) => {
   }
   const workspaceId = useWorkspaceStore.getState().currentWorkspaceId
 
-  if (token && workspaceId && !skipWorkspaceHeader) {
+  if (token && isWorkspaceId(workspaceId) && !skipWorkspaceHeader) {
     if (typeof config.headers.set === "function") {
       config.headers.set("X-Workspace-Id", workspaceId)
     } else {

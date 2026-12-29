@@ -8,3 +8,13 @@ export const getCurrentWorkspaceContext = async ({
   })
   return response.data?.data
 }
+
+export const getPlans = async () => {
+  const response = await http.get("/workspaces/current/plans")
+  return response.data?.data
+}
+
+export const selectPlan = async (planCode) => {
+  const response = await http.put("/workspaces/current/plan", { planCode })
+  return response.data?.data
+}

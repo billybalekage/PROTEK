@@ -1,86 +1,85 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
+import { useEffect, useState } from "react";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   listSessions,
   revokeOtherSessions,
   revokeSession,
-} from "@/features/auth/api/auth.api"
-import { getApiError, LocalAuthError } from "@/lib/api-error"
-import { notifyError, notifySuccess } from "@/lib/notifications"
-import { useAuth } from "@/features/auth/hooks/useAuth"
-import { getMe } from "@/features/auth/api/auth.api"
+} from "@/features/auth/api/auth.api";
+import { getApiError, LocalAuthError } from "@/lib/api-error";
+import { notifyError, notifySuccess } from "@/lib/notifications";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { getMe } from "@/features/auth/api/auth.api";
 
 export default function SessionsPage() {
-  const { user, sessionId } = useAuth()
-  const [sessions, setSessions] = useState([])
-  const [error, setError] = useState("")
-  const [isLoading, setIsLoading] = useState(true)
-  const [busyId, setBusyId] = useState("")
+  const { user, sessionId } = useAuth();
+  const [sessions, setSessions] = useState([]);
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [pending, setPending] = useState(null);
 
   async function load() {
-    setError("")
-    setIsLoading(true)
+    setError("");
+    setIsLoading(true);
     try {
-      const result = await listSessions()
-      setSessions(result?.sessions ?? [])
+      const result = await listSessions();
+      setSessions(result?.sessions ?? []);
     } catch (err) {
-      notifyError(err)
-      setError(getApiError(err).message)
+      notifyError(err);
+      setError(getApiError(err).message);
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
   }
 
   useEffect(() => {
-    load()
-  }, [])
+    load();
+  }, []);
 
   async function assertCurrentIdentity() {
-    const result = await getMe()
-    if (
-      result?.user?.id !== user?.id ||
-      result?.sessionId !== sessionId
-    ) {
+    const result = await getMe();
+    if (result?.user?.id !== user?.id || result?.sessionId !== sessionId) {
       throw new LocalAuthError(
         "La session a changé. Reconnectez-vous avant de continuer.",
-      )
+      );
     }
   }
 
   async function revoke(id) {
-    setBusyId(id)
-    setError("")
+    setBusyId(id);
+    setError("");
     try {
-      await assertCurrentIdentity()
-      await revokeSession(id)
-      notifySuccess("Session révoquée.")
-      await load()
+      await assertCurrentIdentity();
+      await revokeSession(id);
+      notifySuccess("Session révoquée.");
+      await load();
     } catch (err) {
-      notifyError(err)
-      setError(getApiError(err).message)
+      notifyError(err);
+      setError(getApiError(err).message);
     } finally {
-      setBusyId("")
+      setBusyId("");
     }
   }
 
   async function revokeOthers() {
-    setBusyId("others")
-    setError("")
+    setBusyId("others");
+    setError("");
     try {
-      await assertCurrentIdentity()
-      await revokeOtherSessions()
-      notifySuccess("Les autres sessions ont été révoquées.")
-      await load()
+      await assertCurrentIdentity();
+      await revokeOtherSessions();
+      notifySuccess("Les autres sessions ont été révoquées.");
+      await load();
     } catch (err) {
-      notifyError(err)
-      setError(getApiError(err).message)
+      notifyError(err);
+      setError(getApiError(err).message);
     } finally {
-      setBusyId("")
+      setBusyId("");
     }
   }
 
@@ -109,9 +108,13 @@ export default function SessionsPage() {
             <Button
               variant="outline"
               disabled={Boolean(busyId)}
-              onClick={revokeOthers}
+              onClick={() => setPending({ others: true })}
             >
-              {busyId === "others" ? <Spinner /> : "Révoquer les autres sessions"}
+              {busyId === "others" ? (
+                <Spinner />
+              ) : (
+                "Révoquer les autres sessions"
+              )}
             </Button>
           </div>
 
@@ -135,7 +138,7 @@ export default function SessionsPage() {
                   <Button
                     variant="outline"
                     disabled={Boolean(busyId)}
-                    onClick={() => revoke(session.id)}
+                    onClick={() => setPending({ id: session.id })}
                   >
                     {busyId === session.id ? <Spinner /> : "Révoquer"}
                   </Button>
@@ -145,6 +148,19 @@ export default function SessionsPage() {
           </div>
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pending)}
+        onOpenChange={(open) => !open && setPending(null)}
+        title={
+          pending?.others
+            ? "Révoquer les autres sessions ?"
+            : "Révoquer cette session ?"
+        }
+        description="Les appareils concernés seront déconnectés."
+        confirmLabel="Révoquer"
+        onConfirm={() => (pending.others ? revokeOthers() : revoke(pending.id))}
+      />
     </main>
-  )
+  );
 }

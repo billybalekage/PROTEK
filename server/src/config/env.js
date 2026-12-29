@@ -2,10 +2,7 @@
 
 const path = require("path");
 
-/**
- * Chargement et validation des variables d'environnement.
- * Échec immédiat (fail-fast) si la configuration est invalide.
- */
+
 require("dotenv").config({
   path: path.resolve(__dirname, "../../.env"),
   quiet: true,

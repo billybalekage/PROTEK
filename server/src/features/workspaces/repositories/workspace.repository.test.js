@@ -209,6 +209,7 @@ test("lists active plans and their features for a workspace type", async () => {
       name: true,
       price: true,
       currency: true,
+      billingInterval: true,
       features: { select: { key: true, value: true } },
     },
   });

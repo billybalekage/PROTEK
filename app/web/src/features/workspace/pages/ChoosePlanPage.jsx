@@ -19,13 +19,8 @@ import {
   getPlans,
   selectPlan,
 } from "@/features/workspace/api/workspace.api"
+import { formatPlanPrice } from "@/features/workspace/plan-price"
 import { getApiError } from "@/lib/api-error"
-
-const formatPrice = ({ code, price, currency }) => {
-  if (code === "FREE_PERSONAL") return "Gratuit"
-  if (price === 0) return "Sur devis"
-  return `${price} ${currency} / mois`
-}
 
 const quota = (value, label) => {
   if (value === -1) return `${label} illimités`
@@ -140,7 +135,7 @@ export default function ChoosePlanPage() {
             <Card key={plan.code}>
               <CardHeader>
                 <CardTitle>{plan.name}</CardTitle>
-                <CardDescription>{formatPrice(plan)}</CardDescription>
+                <CardDescription>{formatPlanPrice(plan)}</CardDescription>
               </CardHeader>
               <CardContent className="flex-1">
                 <ul className="flex flex-col gap-2 text-sm">

@@ -140,6 +140,7 @@ const listActivePlans = (targetType, tx) =>
       name: true,
       price: true,
       currency: true,
+      billingInterval: true,
       features: { select: { key: true, value: true } },
     },
   });

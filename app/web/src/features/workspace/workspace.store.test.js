@@ -28,6 +28,8 @@ beforeEach(() => {
     subscriptionStatus: null,
     entitlements: null,
     usage: null,
+    needsPlanSelection: false,
+    requestedPlanCode: null,
     isWorkspaceLoading: false,
     workspaceError: null,
   })
@@ -42,6 +44,7 @@ describe("workspace store", () => {
       subscriptionStatus: "ACTIVE",
       entitlements: { max_projects: 3 },
       usage: { projects: { used: 1, limit: 3 } },
+      needsPlanSelection: true,
     })
 
     expect(useWorkspaceStore.getState()).toMatchObject({
@@ -50,6 +53,7 @@ describe("workspace store", () => {
       planCode: "FREE_PERSONAL",
       entitlements: { max_projects: 3 },
       usage: { projects: { used: 1, limit: 3 } },
+      needsPlanSelection: true,
     })
   })
 
@@ -72,6 +76,8 @@ describe("workspace store", () => {
       activeWorkspace: organizationWorkspace,
       entitlements: null,
       usage: null,
+      needsPlanSelection: false,
+      requestedPlanCode: null,
       isWorkspaceLoading: true,
     })
   })

@@ -149,6 +149,8 @@ const getWorkspaceEntitlements = async (
   const usedMembers = activeMembers + pendingInvitations;
 
   return {
+    planSelected: Boolean(subscription.planSelectedAt),
+    requestedPlanCode: subscription.requestedPlanCode ?? null,
     planCode: subscription.plan.code,
     subscriptionStatus: subscription.status,
     subscriptionUsable: isSubscriptionUsable(subscription.status),

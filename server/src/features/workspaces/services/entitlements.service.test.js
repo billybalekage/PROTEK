@@ -20,6 +20,8 @@ const subscription = ({
   status,
   seatCount,
   currentPeriodEnd: null,
+  planSelectedAt: null,
+  requestedPlanCode: null,
   workspace: { type, organization: null },
   plan: {
     code,
@@ -131,6 +133,8 @@ test("returns plan limits and current project and reserved-member usage", async 
   await expect(
     service.getWorkspaceEntitlements("workspace-1"),
   ).resolves.toMatchObject({
+    planSelected: false,
+    requestedPlanCode: null,
     planCode: "FREE_PERSONAL",
     subscriptionStatus: "ACTIVE",
     entitlements: {

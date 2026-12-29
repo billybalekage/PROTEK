@@ -40,13 +40,23 @@ describe("workspace API header", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.getAccessToken.mockReturnValue("access-token")
-    mocks.workspaceId = "workspace-1"
+    mocks.workspaceId = "00000000-0000-4000-8000-000000000001"
   })
 
   it("adds X-Workspace-Id to authenticated API requests", async () => {
     const response = await http.get("/projects", { adapter: captureAdapter })
 
-    expect(response.config.headers.get("X-Workspace-Id")).toBe("workspace-1")
+    expect(response.config.headers.get("X-Workspace-Id")).toBe(
+      "00000000-0000-4000-8000-000000000001",
+    )
+  })
+
+  it("omits a malformed persisted workspace ID", async () => {
+    mocks.workspaceId = "workspace-1"
+
+    const response = await http.get("/projects", { adapter: captureAdapter })
+
+    expect(response.config.headers.get("X-Workspace-Id")).toBeUndefined()
   })
 
   it("omits X-Workspace-Id for the personal-workspace fallback request", async () => {

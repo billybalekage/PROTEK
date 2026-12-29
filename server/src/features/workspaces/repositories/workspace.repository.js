@@ -130,6 +130,26 @@ const listActiveMembershipsByUser = (userId, tx) =>
     },
   });
 
+const listActivePlans = (targetType, tx) =>
+  db(tx).plan.findMany({
+    where: { targetType, isActive: true },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      price: true,
+      currency: true,
+      features: { select: { key: true, value: true } },
+    },
+  });
+
+const saveInitialPlanSelection = (workspaceId, data, tx) =>
+  db(tx).workspaceSubscription.updateMany({
+    where: { workspaceId, planSelectedAt: null },
+    data,
+  });
+
 module.exports = {
   findActiveMembership,
   findActivePersonalMemberships,
@@ -143,4 +163,6 @@ module.exports = {
   createSubscription,
   countActiveOrganizationMembershipsByUser,
   listActiveMembershipsByUser,
+  listActivePlans,
+  saveInitialPlanSelection,
 };

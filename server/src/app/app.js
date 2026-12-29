@@ -16,6 +16,7 @@ const errorHandler = require("../middlewares/errorHandler");
 const httpLogger = require("../middlewares/httpLogger");
 const { isDatabaseHealthy } = require("../config/db");
 const swaggerRouter = require("../config/swaggerUi");
+const { isAllowedOrigin } = require("../shared/middleware/corsPolicy");
 const apiRouter = require("./apiRouter");
 
 const app = express();
@@ -36,7 +37,12 @@ app.use(
   cors({
     origin(origin, callback) {
       // Autorise les clients sans origine (apps mobiles/desktop, curl, health checks)
-      if (!origin || env.corsOrigins.includes(origin))
+      if (
+        isAllowedOrigin(origin, {
+          allowedOrigins: env.corsOrigins,
+          isDevelopment: env.nodeEnv === "development",
+        })
+      )
         return callback(null, true);
       return callback(new OperationalError("CORS_NOT_ALLOWED"));
     },

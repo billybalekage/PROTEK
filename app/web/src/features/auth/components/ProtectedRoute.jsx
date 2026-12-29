@@ -6,7 +6,11 @@ import { Spinner } from "@/components/ui/spinner"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 
-const ONBOARDING_EXEMPT = ["/onboarding/organization", "/accept-invitation"]
+const ONBOARDING_EXEMPT = [
+  "/onboarding/organization",
+  "/onboarding/plan",
+  "/accept-invitation",
+]
 
 export function ProtectedRoute({ children }) {
   const {
@@ -14,6 +18,8 @@ export function ProtectedRoute({ children }) {
     isAuthenticated,
     isLoading,
     workspaces,
+    activeWorkspace,
+    needsPlanSelection,
     isWorkspaceLoading,
     workspaceError,
     refreshWorkspaceContext,
@@ -77,6 +83,16 @@ export function ProtectedRoute({ children }) {
     !ONBOARDING_EXEMPT.includes(location.pathname)
   ) {
     return <Navigate to="/onboarding/organization" replace />
+  }
+
+  const skipPersonalPlan =
+    user?.accountType === "ENTERPRISE" && activeWorkspace?.type === "PERSONAL"
+  if (
+    needsPlanSelection &&
+    !skipPersonalPlan &&
+    !ONBOARDING_EXEMPT.includes(location.pathname)
+  ) {
+    return <Navigate to="/onboarding/plan" replace />
   }
 
   return children ?? <Outlet />

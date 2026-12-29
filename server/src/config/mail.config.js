@@ -83,14 +83,9 @@ if (driver === "smtp") {
     );
   }
   smtpSecure = secureValue === "true";
-  if (!smtpUser) {
+  if (Boolean(smtpUser) !== Boolean(smtpPass)) {
     throw new Error(
-      "MAIL_USER (ou SMTP_USER) est requis avec MAIL_DRIVER=smtp.",
-    );
-  }
-  if (!smtpPass) {
-    throw new Error(
-      "MAIL_PASS (ou SMTP_SECRET) est requis avec MAIL_DRIVER=smtp.",
+      "MAIL_USER et MAIL_PASS (ou leurs alias SMTP_*) doivent être configurés ensemble.",
     );
   }
 }

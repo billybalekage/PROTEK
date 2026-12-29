@@ -15,8 +15,21 @@ async function main() {
   }
 
   const serverEnvPath = path.resolve(__dirname, "../../.env");
-  const serverEnv = dotenv.parse(fs.readFileSync(serverEnvPath));
-  const databaseUrl = serverEnv.DATABASE_URL || process.env.DATABASE_URL;
+  let serverEnv = {};
+  try {
+    serverEnv = dotenv.parse(fs.readFileSync(serverEnvPath));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+
+  const processDatabaseUrl = process.env.DATABASE_URL;
+  const fileDatabaseUrl = serverEnv.DATABASE_URL;
+  if (processDatabaseUrl && fileDatabaseUrl && processDatabaseUrl !== fileDatabaseUrl) {
+    throw new Error(
+      "DATABASE_URL de l'environnement et de server/.env diffèrent. Choisissez explicitement la base cible avant de continuer.",
+    );
+  }
+  const databaseUrl = processDatabaseUrl || fileDatabaseUrl;
   if (!databaseUrl) {
     throw new Error(
       "DATABASE_URL est absent de server/.env et de l'environnement du processus.",

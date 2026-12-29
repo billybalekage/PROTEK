@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router"
 
-import { ConfirmDialog } from "@/components/common/confirm-dialog"
+import { ConfirmDialog } from "@/components/common/Confirm-dialog"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { notifyError, notifySuccess } from "@/lib/notifications"
 

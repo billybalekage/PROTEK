@@ -1,6 +1,7 @@
 "use strict";
 
 const { prisma } = require("../../../shared/infra/prisma");
+const { BadRequestError } = require("../../../shared/errors/http.errors");
 
 const db = (tx) => tx || prisma;
 
@@ -39,12 +40,29 @@ const touch = (sessionId, now, tx) =>
     data: { lastActivityAt: now },
   });
 
-const listActiveByUser = (userId, tx) =>
-  db(tx).session.findMany({
+const listActiveByUser = async (
+  userId,
+  { limit = 20, cursor } = {},
+  tx,
+) => {
+  if (cursor) {
+    const cursorSession = await db(tx).session.findFirst({
+      where: { id: cursor, userId, revokedAt: null },
+      select: { id: true },
+    });
+    if (!cursorSession) {
+      throw new BadRequestError("Le curseur de session est invalide.");
+    }
+  }
+
+  return db(tx).session.findMany({
     where: { userId, revokedAt: null },
-    orderBy: { lastActivityAt: "desc" },
+    ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+    take: limit + 1,
+    orderBy: [{ lastActivityAt: "desc" }, { id: "desc" }],
     select: LIST_SELECT,
   });
+};
 
 const revokeOne = async (sessionId, userId, now, tx) => {
   const { count } = await db(tx).session.updateMany({

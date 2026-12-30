@@ -36,6 +36,7 @@ const create = async ({
     );
   });
 
-const list = (workspaceId) => projectRepository.listByWorkspace(workspaceId);
+const list = (workspaceId, pagination) =>
+  projectRepository.listByWorkspace(workspaceId, pagination);
 
 module.exports = { create, list };

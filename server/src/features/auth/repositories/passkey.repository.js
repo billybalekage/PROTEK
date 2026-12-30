@@ -7,7 +7,26 @@ const db = (tx) => tx || prisma;
 const listByUser = (userId, tx) =>
   db(tx).passkeyCredential.findMany({
     where: { userId },
-    orderBy: { createdAt: "asc" },
+    take: 100,
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      credentialId: true,
+      publicKey: true,
+      counter: true,
+      transports: true,
+      deviceName: true,
+      createdAt: true,
+      lastUsedAt: true,
+    },
+  });
+
+const listSummaryByUser = (userId, tx) =>
+  db(tx).passkeyCredential.findMany({
+    where: { userId },
+    take: 100,
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, deviceName: true, createdAt: true, lastUsedAt: true },
   });
 
 const findByCredentialId = (credentialId, tx) =>
@@ -51,6 +70,7 @@ const deleteForUser = async (id, userId, tx) => {
 
 module.exports = {
   listByUser,
+  listSummaryByUser,
   findByCredentialId,
   findByIdForUser,
   create,

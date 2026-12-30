@@ -67,6 +67,7 @@ test("keeps over-quota projects listable while blocking another creation", async
   expect(projectRepository.create).not.toHaveBeenCalled();
   expect(projectRepository.listByWorkspace).toHaveBeenCalledWith(
     "workspace-1",
+    undefined,
   );
 });
 
@@ -77,5 +78,6 @@ test("lists projects only for the active workspace", async () => {
 
   expect(projectRepository.listByWorkspace).toHaveBeenCalledWith(
     "workspace-1",
+    undefined,
   );
 });

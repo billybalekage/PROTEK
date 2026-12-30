@@ -174,8 +174,8 @@ const confirmEmailChange = async (
   return { status: "EMAIL_UPDATED", email: otp.target };
 };
 
-const listSessions = async (userId, currentSessionId) => {
-  const sessions = await sessionRepository.listActiveByUser(userId);
+const listSessions = async (userId, currentSessionId, pagination) => {
+  const sessions = await sessionRepository.listActiveByUser(userId, pagination);
   return sessions.map((session) => ({
     ...session,
     current: session.id === currentSessionId,

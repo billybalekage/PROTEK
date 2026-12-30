@@ -37,6 +37,8 @@ const create = (userId, organizationId, role, tx) =>
 const listByOrganization = (organizationId, tx) =>
   db(tx).userOrganization.findMany({
     where: { organizationId },
+    take: 100,
+    orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
     select: {
       id: true,
       userId: true,
@@ -45,6 +47,12 @@ const listByOrganization = (organizationId, tx) =>
       blockedReason: true,
       joinedAt: true,
     },
+  });
+
+const findOwnerByOrganization = (organizationId, tx) =>
+  db(tx).userOrganization.findFirst({
+    where: { organizationId, role: "OWNER" },
+    select: { userId: true },
   });
 
 const updateRole = (organizationId, userId, role, tx) =>
@@ -91,6 +99,7 @@ module.exports = {
   createOwner,
   create,
   listByOrganization,
+  findOwnerByOrganization,
   updateRole,
   block,
   remove,

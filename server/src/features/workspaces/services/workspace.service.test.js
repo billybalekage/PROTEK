@@ -115,9 +115,9 @@ test("returns only active plans for the active workspace type", async () => {
 test("selects the free plan and records the choice atomically for the owner", async () => {
   const tx = { transaction: true };
   runInTransaction.mockImplementation((callback) => callback(tx));
-  workspaceRepository.listActivePlans.mockResolvedValue([
-    { id: "plan-free", code: "FREE_PERSONAL", features: [] },
-  ]);
+  workspaceRepository.findActivePlanByCode.mockResolvedValue({
+    id: "plan-free",
+  });
   workspaceRepository.saveInitialPlanSelection.mockResolvedValue({ count: 1 });
   const now = new Date("2026-12-29T00:00:00Z");
 
@@ -148,6 +148,11 @@ test("selects the free plan and records the choice atomically for the owner", as
     },
     tx,
   );
+  expect(workspaceRepository.findActivePlanByCode).toHaveBeenCalledWith(
+    "FREE_PERSONAL",
+    "PERSONAL",
+    tx,
+  );
   expect(audit.record).toHaveBeenCalledWith(
     expect.objectContaining({
       action: "PLAN_SELECTED",
@@ -159,9 +164,9 @@ test("selects the free plan and records the choice atomically for the owner", as
 });
 
 test("stores paid plan requests without activating them", async () => {
-  workspaceRepository.listActivePlans.mockResolvedValue([
-    { id: "plan-pro", code: "PRO_PERSONAL", features: [] },
-  ]);
+  workspaceRepository.findActivePlanByCode.mockResolvedValue({
+    id: "plan-pro",
+  });
   workspaceRepository.saveInitialPlanSelection.mockResolvedValue({ count: 1 });
 
   await expect(
@@ -204,7 +209,7 @@ test("rejects non-owners, unavailable plans, and repeated initial selections", a
     }),
   ).rejects.toMatchObject({ statusCode: 403 });
 
-  workspaceRepository.listActivePlans.mockResolvedValue([]);
+  workspaceRepository.findActivePlanByCode.mockResolvedValue(null);
   await expect(
     service.selectPlan({
       userId: "user-1",
@@ -217,9 +222,9 @@ test("rejects non-owners, unavailable plans, and repeated initial selections", a
     }),
   ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
 
-  workspaceRepository.listActivePlans.mockResolvedValue([
-    { id: "plan-free", code: "FREE_PERSONAL", features: [] },
-  ]);
+  workspaceRepository.findActivePlanByCode.mockResolvedValue({
+    id: "plan-free",
+  });
   workspaceRepository.saveInitialPlanSelection.mockResolvedValue({ count: 0 });
   await expect(
     service.selectPlan({

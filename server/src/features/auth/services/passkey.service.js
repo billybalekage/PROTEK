@@ -68,13 +68,7 @@ const registrationOptions = async (
 };
 
 const list = async (userId) => {
-  const credentials = await passkeyRepository.listByUser(userId);
-  return credentials.map(({ id, deviceName, createdAt, lastUsedAt }) => ({
-    id,
-    deviceName,
-    createdAt,
-    lastUsedAt,
-  }));
+  return passkeyRepository.listSummaryByUser(userId);
 };
 
 const remove = async (

@@ -1,4 +1,5 @@
 const { prisma } = require("../../../shared/infra/prisma");
+const { BadRequestError } = require("../../../shared/errors/http.errors");
 
 const db = (tx) => tx || prisma;
 
@@ -21,10 +22,26 @@ const create = (data, tx) =>
     },
   });
 
-const listByWorkspace = (workspaceId, tx) =>
-  db(tx).project.findMany({
+const listByWorkspace = async (
+  workspaceId,
+  { limit = 20, cursor } = {},
+  tx,
+) => {
+  if (cursor) {
+    const cursorProject = await db(tx).project.findFirst({
+      where: { id: cursor, workspaceId },
+      select: { id: true },
+    });
+    if (!cursorProject) {
+      throw new BadRequestError("Le curseur de projet est invalide.");
+    }
+  }
+
+  return db(tx).project.findMany({
     where: { workspaceId },
-    orderBy: { updatedAt: "desc" },
+    ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+    take: limit + 1,
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     select: {
       id: true,
       workspaceId: true,
@@ -36,6 +53,7 @@ const listByWorkspace = (workspaceId, tx) =>
       updatedAt: true,
     },
   });
+};
 
 const reassignToUser = (
   workspaceId,

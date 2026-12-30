@@ -1,15 +1,23 @@
 "use strict";
 
 const asyncHandler = require("../../../shared/utils/asyncHandler");
+const {
+  parseCursorPagination,
+  splitCursorPage,
+} = require("../../../shared/utils/cursor-pagination");
 const accountService = require("../services/account.service");
 const transport = require("./transport");
 
 const list = asyncHandler(async (req, res) => {
+  const pagination = parseCursorPagination(req.query);
   const sessions = await accountService.listSessions(
     req.auth.userId,
     req.auth.sessionId,
+    pagination,
   );
-  res.json({ data: { sessions } });
+  const page = splitCursorPage(sessions, pagination.limit);
+  if (page.nextCursor) res.set("X-Next-Cursor", page.nextCursor);
+  res.json({ data: { sessions: page.items } });
 });
 
 const revoke = asyncHandler(async (req, res) => {

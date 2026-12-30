@@ -47,6 +47,9 @@ beforeEach(() => {
     name: "Kivu Énergie",
   });
   membershipRepository.listByOrganization.mockResolvedValue([]);
+  membershipRepository.findOwnerByOrganization.mockResolvedValue({
+    userId: "owner-current",
+  });
   entitlementsService.getWorkspaceEntitlements.mockResolvedValue({
     usage: { members: { used: 0 } },
   });
@@ -67,6 +70,26 @@ beforeEach(() => {
   workspaceRepository.updateMembershipBlock.mockResolvedValue({});
   workspaceRepository.removeMembership.mockResolvedValue({});
   workspaceRepository.transferOwnerRoles.mockResolvedValue({});
+});
+
+test("admin owner transfer queries only the current owner in the organization", async () => {
+  await service.adminTransferOwner({
+    organizationId: "org-1",
+    userId: "admin-1",
+    nextOwnerId: "owner-next",
+  });
+
+  expect(membershipRepository.findOwnerByOrganization).toHaveBeenCalledWith(
+    "org-1",
+    {},
+  );
+  expect(membershipRepository.listByOrganization).not.toHaveBeenCalled();
+  expect(membershipRepository.transferOwner).toHaveBeenCalledWith(
+    "org-1",
+    "owner-current",
+    "owner-next",
+    {},
+  );
 });
 
 test("does not allow removing the organization owner", async () => {

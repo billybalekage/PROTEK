@@ -50,11 +50,11 @@ const selectPlan = async (
   }
 
   return runInTransaction(async (tx) => {
-    const plans = await workspaceRepository.listActivePlans(
+    const selectedPlan = await workspaceRepository.findActivePlanByCode(
+      planCode,
       activeWorkspace.type,
       tx,
     );
-    const selectedPlan = plans.find((plan) => plan.code === planCode);
     if (!selectedPlan) {
       throw new ValidationError([
         { field: "planCode", message: "Plan indisponible pour cet espace." },

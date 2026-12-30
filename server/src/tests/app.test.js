@@ -127,6 +127,7 @@ describe("API application", () => {
     expect(response.body.data).toEqual([]);
     expect(projectRepository.listByWorkspace).toHaveBeenCalledWith(
       "workspace-personal",
+      { limit: 20, cursor: undefined },
     );
   });
 

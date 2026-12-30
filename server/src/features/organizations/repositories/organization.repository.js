@@ -79,17 +79,8 @@ const cancelDeletion = (id, status, tx) =>
   });
 
 const purgeExpired = async (now, tx) => {
-  const organizations = await db(tx).organization.findMany({
-    where: {
-      status: "DELETION_PENDING",
-      deletionScheduledAt: { lte: now },
-    },
-    select: { id: true },
-  });
-  if (organizations.length === 0) return 0;
   const result = await db(tx).organization.deleteMany({
     where: {
-      id: { in: organizations.map(({ id }) => id) },
       status: "DELETION_PENDING",
       deletionScheduledAt: { lte: now },
     },
@@ -206,10 +197,32 @@ const getBillingStatus = (organizationId, tx) =>
     where: { id: organizationId },
     select: {
       status: true,
-      subscription: true,
+      subscription: {
+        select: {
+          id: true,
+          organizationId: true,
+          status: true,
+          seatCount: true,
+          trialEndsAt: true,
+          currentPeriodEnd: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      },
       invoices: {
         where: { paidAt: null },
-        orderBy: { dueAt: "asc" },
+        take: 100,
+        orderBy: [{ dueAt: "asc" }, { id: "asc" }],
+        select: {
+          id: true,
+          organizationId: true,
+          amount: true,
+          currency: true,
+          dueAt: true,
+          paidAt: true,
+          remindedAt: true,
+          createdAt: true,
+        },
       },
     },
   });

@@ -384,11 +384,10 @@ async function transferOwner({ organizationId, userId, nextOwnerId }, { ipAddres
 async function adminTransferOwner({ organizationId, userId, nextOwnerId }, { ipAddress } = {}) {
   await assertOrgWritable(organizationId);
   const result = await runInTransaction(async (tx) => {
-    const members = await membershipRepository.listByOrganization(
+    const currentOwner = await membershipRepository.findOwnerByOrganization(
       organizationId,
       tx,
     );
-    const currentOwner = members.find(({ role }) => role === "OWNER");
     if (!currentOwner) throw new NotFoundError("Propriétaire introuvable.");
     const nextOwner = await membershipRepository.findAnyByUserAndOrg(
       nextOwnerId,

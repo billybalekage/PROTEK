@@ -44,15 +44,21 @@ test("counts and creates projects scoped to the workspace", async () => {
 test("lists only the requested workspace's projects", async () => {
   const tx = {
     project: {
+      findFirst: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
     },
   };
 
-  await projectRepository.listByWorkspace("workspace-1", tx);
+  await projectRepository.listByWorkspace(
+    "workspace-1",
+    { limit: 20 },
+    tx,
+  );
 
   expect(tx.project.findMany).toHaveBeenCalledWith({
     where: { workspaceId: "workspace-1" },
-    orderBy: { updatedAt: "desc" },
+    take: 21,
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     select: {
       id: true,
       workspaceId: true,
@@ -64,6 +70,32 @@ test("lists only the requested workspace's projects", async () => {
       updatedAt: true,
     },
   });
+});
+
+test("rejects a project cursor outside the requested workspace", async () => {
+  const tx = {
+    project: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn(),
+    },
+  };
+
+  await expect(
+    projectRepository.listByWorkspace(
+      "workspace-1",
+      { limit: 20, cursor: "123e4567-e89b-42d3-a456-426614174000" },
+      tx,
+    ),
+  ).rejects.toMatchObject({ statusCode: 400 });
+
+  expect(tx.project.findFirst).toHaveBeenCalledWith({
+    where: {
+      id: "123e4567-e89b-42d3-a456-426614174000",
+      workspaceId: "workspace-1",
+    },
+    select: { id: true },
+  });
+  expect(tx.project.findMany).not.toHaveBeenCalled();
 });
 
 test("reassigns only projects in the resolved workspace", async () => {

@@ -144,7 +144,8 @@ test("fallback queries only active personal memberships", async () => {
       blockedAt: null,
       workspace: { is: { type: "PERSONAL" } },
     },
-    orderBy: { joinedAt: "asc" },
+    take: 2,
+    orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
     select: {
       role: true,
       workspace: {
@@ -173,7 +174,8 @@ test("lists the current user's unblocked workspace memberships", async () => {
 
   expect(tx.workspaceMembership.findMany).toHaveBeenCalledWith({
     where: { userId: "user-1", blockedAt: null },
-    orderBy: { joinedAt: "asc" },
+    take: 100,
+    orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
     select: {
       role: true,
       workspace: {
@@ -202,7 +204,8 @@ test("lists active plans and their features for a workspace type", async () => {
   ).resolves.toBe(expected);
   expect(tx.plan.findMany).toHaveBeenCalledWith({
     where: { targetType: "PERSONAL", isActive: true },
-    orderBy: { createdAt: "asc" },
+    take: 100,
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: {
       id: true,
       code: true,
@@ -212,6 +215,27 @@ test("lists active plans and their features for a workspace type", async () => {
       billingInterval: true,
       features: { select: { key: true, value: true } },
     },
+  });
+});
+
+test("looks up one active plan by code and workspace type", async () => {
+  const tx = {
+    plan: { findFirst: jest.fn().mockResolvedValue({ id: "plan-free" }) },
+  };
+
+  await workspaceRepository.findActivePlanByCode(
+    "FREE_PERSONAL",
+    "PERSONAL",
+    tx,
+  );
+
+  expect(tx.plan.findFirst).toHaveBeenCalledWith({
+    where: {
+      code: "FREE_PERSONAL",
+      targetType: "PERSONAL",
+      isActive: true,
+    },
+    select: { id: true },
   });
 });
 

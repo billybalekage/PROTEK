@@ -30,7 +30,8 @@ const findActivePersonalMemberships = (userId, tx) =>
       blockedAt: null,
       workspace: { is: { type: "PERSONAL" } },
     },
-    orderBy: { joinedAt: "asc" },
+    take: 2,
+    orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
     select: {
       role: true,
       workspace: { select: WORKSPACE_CONTEXT_SELECT },
@@ -123,7 +124,8 @@ const countActiveOrganizationMembershipsByUser = (userId, tx) =>
 const listActiveMembershipsByUser = (userId, tx) =>
   db(tx).workspaceMembership.findMany({
     where: { userId, blockedAt: null },
-    orderBy: { joinedAt: "asc" },
+    take: 100,
+    orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
     select: {
       role: true,
       workspace: { select: WORKSPACE_CONTEXT_SELECT },
@@ -133,7 +135,8 @@ const listActiveMembershipsByUser = (userId, tx) =>
 const listActivePlans = (targetType, tx) =>
   db(tx).plan.findMany({
     where: { targetType, isActive: true },
-    orderBy: { createdAt: "asc" },
+    take: 100,
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: {
       id: true,
       code: true,
@@ -143,6 +146,12 @@ const listActivePlans = (targetType, tx) =>
       billingInterval: true,
       features: { select: { key: true, value: true } },
     },
+  });
+
+const findActivePlanByCode = (code, targetType, tx) =>
+  db(tx).plan.findFirst({
+    where: { code, targetType, isActive: true },
+    select: { id: true },
   });
 
 const saveInitialPlanSelection = (workspaceId, data, tx) =>
@@ -165,5 +174,6 @@ module.exports = {
   countActiveOrganizationMembershipsByUser,
   listActiveMembershipsByUser,
   listActivePlans,
+  findActivePlanByCode,
   saveInitialPlanSelection,
 };

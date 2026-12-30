@@ -45,6 +45,8 @@
   --color-success-subtle-foreground: var(--success-subtle-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+    --color-warning-subtle: var(--warning-subtle);
+  --color-warning-subtle-foreground: var(--warning-subtle-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
   --color-chart-1: var(--chart-1);
@@ -148,104 +150,130 @@
 }
 
 :root {
+  --energy-duration: 1.4s; /* vitesse du flux : plus petit = plus rapide */
 
-   --energy-duration: 1.4s; /* vitesse du flux : plus petit = plus rapide (avant : 2.4s) */
-   
-   --pk-900: oklch(0.165 0.004 285.9); /* #0E0E10 Noir Encre */
-   --pk-800: oklch(0.258 0.007 285.9); /* #232327 Graphite */
-   --pk-700: oklch(0.367 0.012 285.8); /* #3E3E45 Ardoise */
-   --pk-600: oklch(0.504 0.017 285.8); /* #63636E Acier */
-   --pk-400: oklch(0.690 0.017 285.9); /* #9A9AA6 Brume */
-   --pk-200: oklch(0.839 0.012 286.1); /* #C9C9D2 Argent */
-   --pk-100: oklch(0.921 0.008 286.2); /* #E4E4EA dérivé (entre Neige et Argent) */
-   --pk-50: oklch(0.962 0.004 286.3); /* #F2F2F5 Neige */
+  /* Échelle neutre */
+  --pk-900: #111315; /* Noir Carbone (charte) */
+  --pk-800: #1c1f22;
+  --pk-700: #3e3e45;
+  --pk-600: #63636e;
+  --pk-400: #9a9aa6;
+  --pk-200: #c9c9d2;
+  --pk-100: #e4e4ea;
+  --pk-50: #f2f2f5;
 
-  /* — Tokens sémantiques (mode clair) — */
-  --background: var(--pk-50); /* #F2F2F5 — fond principal clair */
-  --foreground: var(--pk-900); /* #0E0E10 — 17,3:1 */
-  --card: oklch(1 0 0); /* #FFFFFF — dérivé, élévation sur Neige */
-  --card-foreground: var(--pk-900); /* #0E0E10 */
-  --popover: oklch(1 0 0); /* #FFFFFF */
-  --popover-foreground: var(--pk-900); /* #0E0E10 */
-  --primary: var(--pk-900); /* #0E0E10 */
-  --primary-foreground: var(--pk-50); /* #F2F2F5 — 17,3:1 */
-  --secondary: var(--pk-100); /* #E4E4EA */
-  --secondary-foreground: var(--pk-900); /* #0E0E10 — 15,2:1 */
-  --muted: var(--pk-100); /* #E4E4EA */
-  --muted-foreground: var(--pk-600); /* #63636E Acier — 4,7:1 sur muted, 5,3:1 sur Neige */
-  --accent: var(--pk-100); /* #E4E4EA */
-  --accent-foreground: var(--pk-900); /* #0E0E10 — 15,2:1 */
-  --destructive: oklch(0.536 0.201 24.2); /* #C81E2C — 5,7:1 avec blanc, 5,1:1 en texte sur Neige */
-  --destructive-foreground: oklch(1 0 0); /* #FFFFFF */
-  --border: var(--pk-200); /* #C9C9D2 Argent — bordures claires */
-  --input: var(--pk-200); /* #C9C9D2 */
-  --ring: var(--pk-600); /* #63636E Acier */
-  --success: oklch(0.824 0.106 46.5); /* #FFB08A — orange clair (validation) */
-  --success-foreground: var(--pk-900); /* #0E0E10 — 10,9:1 */
-  --success-subtle: oklch(0.967 0.019 55.2); /* #FFF1E8 — fond d'alerte de validation */
-  --success-subtle-foreground: oklch(0.440 0.141 38.9); /* #8F2C00 — 7,5:1 */
-  --warning: oklch(0.782 0.158 72.3); /* #F5A524 */
-  --warning-foreground: var(--pk-900); /* #0E0E10 — 9,5:1 */
-  --info: oklch(0.513 0.202 262.2); /* #1D5BD8 — 5,9:1 avec blanc, 5,3:1 en texte sur Neige */
-  --info-foreground: oklch(1 0 0); /* #FFFFFF */
-  --chart-1: var(--pk-900); /* #0E0E10 */
-  --chart-2: var(--pk-700); /* #3E3E45 */
-  --chart-3: var(--pk-600); /* #63636E */
-  --chart-4: var(--pk-400); /* #9A9AA6 */
-  --chart-5: var(--pk-200); /* #C9C9D2 */
-  --sidebar: oklch(1 0 0); /* #FFFFFF */
-  --sidebar-foreground: var(--pk-900); /* #0E0E10 */
-  --sidebar-primary: var(--pk-900); /* #0E0E10 */
-  --sidebar-primary-foreground: var(--pk-50); /* #F2F2F5 */
-  --sidebar-accent: var(--pk-100); /* #E4E4EA */
-  --sidebar-accent-foreground: var(--pk-900); /* #0E0E10 */
-  --sidebar-border: var(--pk-200); /* #C9C9D2 */
-  --sidebar-ring: var(--pk-600); /* #63636E */
-  --radius: 0.625rem; /* 10 px — cartes et champs de la maquette */
+  /* Couleurs de la charte */
+  --pk-blue: #0f52ba;  /* Bleu Électrique : interactif, validation */
+  --pk-amber: #e07a12; /* Ambre Tension : vigilance */
+
+  /* Tokens sémantiques (mode clair) */
+  --background: #ffffff;
+  --foreground: var(--pk-900);
+  --card: #ffffff;
+  --card-foreground: var(--pk-900);
+  --popover: #ffffff;
+  --popover-foreground: var(--pk-900);
+  --primary: var(--pk-blue);
+  --primary-foreground: #ffffff;
+  --secondary: var(--pk-50);
+  --secondary-foreground: var(--pk-900);
+  --muted: var(--pk-50);
+  --muted-foreground: var(--pk-600);
+  --accent: var(--pk-50);
+  --accent-foreground: var(--pk-900);
+  --border: var(--pk-100);
+  --input: var(--pk-200);
+  --ring: var(--pk-blue);
+
+  /* Conforme (toujours avec icône coche + libellé) */
+  --success: var(--pk-blue);
+  --success-foreground: #ffffff;
+  --success-subtle: #e8f0fc;
+  --success-subtle-foreground: #0b3f91;
+
+  /* Vigilance (icône triangle + libellé) */
+  --warning: var(--pk-amber);
+  --warning-foreground: var(--pk-900);
+  --warning-subtle: #fff4e8;
+  --warning-subtle-foreground: #8a4a05;
+
+  /* Non conforme : réservé aux erreurs et actions destructives */
+  --destructive: #c81e2c;
+  --destructive-foreground: #ffffff;
+
+  /* Information neutre, hypothèses de calcul */
+  --info: var(--pk-600);
+  --info-foreground: #ffffff;
+
+  --chart-1: var(--pk-900);
+  --chart-2: var(--pk-blue);
+  --chart-3: var(--pk-600);
+  --chart-4: var(--pk-400);
+  --chart-5: var(--pk-200);
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: var(--pk-900);
+  --sidebar-primary: var(--pk-blue);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--pk-50);
+  --sidebar-accent-foreground: var(--pk-900);
+  --sidebar-border: var(--pk-100);
+  --sidebar-ring: var(--pk-blue);
+
+  --radius: 0.625rem;
 }
 
 .dark {
-  /* — Tokens sémantiques (mode sombre) — */
-  --background: var(--pk-900); /* #0E0E10 — fond principal sombre */
-  --foreground: var(--pk-50); /* #F2F2F5 — 17,3:1 */
-  --card: var(--pk-800); /* #232327 Graphite — surfaces et cartes */
-  --card-foreground: var(--pk-50); /* #F2F2F5 — 14,0:1 */
-  --popover: var(--pk-800); /* #232327 */
-  --popover-foreground: var(--pk-50); /* #F2F2F5 */
-  --primary: var(--pk-50); /* #F2F2F5 — bouton « Calculer » de la maquette */
-  --primary-foreground: var(--pk-900); /* #0E0E10 — 17,3:1 */
-  --secondary: var(--pk-700); /* #3E3E45 */
-  --secondary-foreground: var(--pk-50); /* #F2F2F5 — 9,5:1 */
-  --muted: var(--pk-800); /* #232327 */
-  --muted-foreground: var(--pk-400); /* #9A9AA6 Brume — 5,6:1 sur Graphite */
-  --accent: var(--pk-700); /* #3E3E45 */
-  --accent-foreground: var(--pk-50); /* #F2F2F5 — 9,5:1 */
-  --destructive: oklch(0.664 0.192 19); /* #F25563 — 4,8:1 en texte sur Graphite */
-  --destructive-foreground: var(--pk-900); /* #0E0E10 — 5,7:1 */
-  --border: var(--pk-700); /* #3E3E45 Ardoise */
-  --input: var(--pk-700); /* #3E3E45 */
-  --ring: var(--pk-400); /* #9A9AA6 Brume */
-  --success: oklch(0.824 0.106 46.5); /* #FFB08A — orange clair */
-  --success-foreground: var(--pk-900); /* #0E0E10 — 10,9:1 */
-  --success-subtle: oklch(0.280 0.043 47); /* #3A2216 */
-  --success-subtle-foreground: oklch(0.824 0.106 46.5); /* #FFB08A — 8,3:1 */
-  --warning: oklch(0.839 0.146 80.7); /* #FBBF4A */
-  --warning-foreground: var(--pk-900); /* #0E0E10 — 11,6:1 */
-  --info: oklch(0.703 0.155 263.1); /* #6B9CFF */
-  --info-foreground: var(--pk-900); /* #0E0E10 — 7,2:1 */
-  --chart-1: var(--pk-50); /* #F2F2F5 */
-  --chart-2: var(--pk-200); /* #C9C9D2 */
-  --chart-3: var(--pk-400); /* #9A9AA6 */
-  --chart-4: var(--pk-600); /* #63636E */
-  --chart-5: var(--pk-700); /* #3E3E45 */
-  --sidebar: var(--pk-800); /* #232327 */
-  --sidebar-foreground: var(--pk-50); /* #F2F2F5 */
-  --sidebar-primary: var(--pk-50); /* #F2F2F5 */
-  --sidebar-primary-foreground: var(--pk-900); /* #0E0E10 */
-  --sidebar-accent: var(--pk-700); /* #3E3E45 */
-  --sidebar-accent-foreground: var(--pk-50); /* #F2F2F5 */
-  --sidebar-border: var(--pk-700); /* #3E3E45 */
-  --sidebar-ring: var(--pk-400); /* #9A9AA6 */
+  --pk-blue: #6b9cff; /* bleu éclairci : #0F52BA est illisible sur Carbone */
+
+  --background: var(--pk-900);
+  --foreground: var(--pk-50);
+  --card: var(--pk-800);
+  --card-foreground: var(--pk-50);
+  --popover: var(--pk-800);
+  --popover-foreground: var(--pk-50);
+  --primary: var(--pk-blue);
+  --primary-foreground: var(--pk-900);
+  --secondary: #2a2e33;
+  --secondary-foreground: var(--pk-50);
+  --muted: var(--pk-800);
+  --muted-foreground: var(--pk-400);
+  --accent: #2a2e33;
+  --accent-foreground: var(--pk-50);
+  --border: var(--pk-700);
+  --input: var(--pk-700);
+  --ring: var(--pk-blue);
+
+  --success: var(--pk-blue);
+  --success-foreground: var(--pk-900);
+  --success-subtle: #16233d;
+  --success-subtle-foreground: #a9c4ff;
+
+  --warning: var(--pk-amber);
+  --warning-foreground: var(--pk-900);
+  --warning-subtle: #35220d;
+  --warning-subtle-foreground: #f5b66b;
+
+  --destructive: #f25563;
+  --destructive-foreground: var(--pk-900);
+
+  --info: var(--pk-400);
+  --info-foreground: var(--pk-900);
+
+  --chart-1: var(--pk-50);
+  --chart-2: var(--pk-blue);
+  --chart-3: var(--pk-400);
+  --chart-4: var(--pk-600);
+  --chart-5: var(--pk-700);
+
+  --sidebar: var(--pk-800);
+  --sidebar-foreground: var(--pk-50);
+  --sidebar-primary: var(--pk-blue);
+  --sidebar-primary-foreground: var(--pk-900);
+  --sidebar-accent: #2a2e33;
+  --sidebar-accent-foreground: var(--pk-50);
+  --sidebar-border: var(--pk-700);
+  --sidebar-ring: var(--pk-blue);
 }
 
 @layer base {

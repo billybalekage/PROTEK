@@ -61,6 +61,7 @@ app.use(
       "Retry-After",
       "RateLimit",
       "RateLimit-Policy",
+      "X-Next-Cursor",
     ],
     maxAge: 600,
   }),

@@ -227,6 +227,7 @@ model Organization {
   auditLogs       AuditLog[]
   appeals         OrganizationAppeal[]
 
+  @@index([status, deletionScheduledAt])
   @@map("organizations")
 }
 
@@ -244,7 +245,8 @@ model UserOrganization {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([userId, organizationId])
-  @@index([organizationId])
+  @@index([organizationId, role])
+  @@index([organizationId, joinedAt, id])
   @@map("user_organizations")
 }
 
@@ -262,7 +264,8 @@ model WorkspaceMembership {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([userId, workspaceId])
-  @@index([workspaceId])
+  @@index([userId, blockedAt, joinedAt, id])
+  @@index([workspaceId, blockedAt])
   @@map("workspace_memberships")
 }
 
@@ -418,7 +421,7 @@ model Invoice {
 
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
 
-  @@index([organizationId, dueAt])
+  @@index([organizationId, paidAt, dueAt, id])
   @@map("invoices")
 }
 
@@ -439,6 +442,7 @@ model Invitation {
   invitedBy    User         @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: Cascade)
 
   @@index([organizationId, email])
+  @@index([organizationId, status, expiresAt])
   @@map("invitations")
 }
 
@@ -455,7 +459,9 @@ model Session {
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   refreshTokens RefreshToken[]
 
-  @@index([userId, revokedAt])
+  @@index([userId, revokedAt, lastActivityAt, id])
+  @@index([revokedAt])
+  @@index([userId, userAgent])
   @@map("sessions")
 }
 
@@ -473,8 +479,9 @@ model RefreshToken {
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
-  @@index([familyId])
-  @@index([userId])
+  @@index([familyId, revokedAt])
+  @@index([userId, revokedAt])
+  @@index([sessionId, revokedAt])
   @@index([expiresAt])
   @@map("refresh_tokens")
 }
@@ -501,7 +508,7 @@ model OtpCode {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, purpose])
+  @@index([userId, purpose, createdAt])
   @@index([expiresAt])
   @@map("otp_codes")
 }
@@ -519,7 +526,7 @@ model PasskeyCredential {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
+  @@index([userId, createdAt, id])
   @@map("passkey_credentials")
 }
 
@@ -568,7 +575,7 @@ model Project {
 
   @@index([userId])
   @@index([organizationId])
-  @@index([workspaceId])
+  @@index([workspaceId, updatedAt, id])
   @@map("projects")
 }
 
